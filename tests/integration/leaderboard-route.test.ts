@@ -96,6 +96,7 @@ describe("/api/leaderboard", () => {
     expect(collection.find).toHaveBeenCalledWith({
       difficulty: "easy",
       clickCount: { $gte: 1 },
+      "review.status": { $nin: ["pending", "rejected"] },
       createdAt: { $gte: CURRENT_SEASON_START },
       dailyDate: { $exists: false },
     });
@@ -146,6 +147,21 @@ describe("/api/leaderboard", () => {
         completionTimeMs: 55_123,
         createdAt: expect.any(Date),
       });
+    });
+
+    it("holds a flagged run for review", async () => {
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        result: { completionTimeMs: 2000, clickCount: 34 },
+        reviewReasons: ["too-fast"],
+      });
+      const response = await save({ runId: runId.toString(), playerName: "Bot" });
+
+      await expect(response.json()).resolves.toMatchObject({ underReview: true });
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ review: { status: "pending", reasons: ["too-fast"] } }),
+      );
     });
 
     it("keeps daily wins on the daily leaderboard", async () => {

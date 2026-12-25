@@ -757,8 +757,15 @@ export function GameShell() {
 
       setPlayerName(sanitizedName);
       setHasSubmittedWin(true);
+      const underReview =
+        typeof payload === "object" &&
+        payload !== null &&
+        "underReview" in payload &&
+        payload.underReview === true;
       setSubmitSuccess(
-        `Saved ${sanitizedName} to the ${boardLabel} leaderboard.`,
+        underReview
+          ? "Saved. This run was unusually fast or even, so it will be reviewed before it is listed."
+          : `Saved ${sanitizedName} to the ${boardLabel} leaderboard.`,
       );
       setLeaderboardReloadToken((current) => current + 1);
     } catch (error) {

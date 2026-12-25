@@ -25,7 +25,7 @@ export interface RunResult {
   clickCount: number;
 }
 
-export type RunVerification = { ok: true; result: RunResult } | { ok: false; error: string };
+export type RunVerification = { ok: true; result: RunResult; moves: RunMove[] } | { ok: false; error: string };
 
 const INVALID_RUN: RunVerification = { ok: false, error: "This run could not be verified." };
 
@@ -50,6 +50,7 @@ export function verifyRun(board: Board, moves: unknown, serverElapsedMs: number)
   let currentBoard = board;
   let metrics: BoardMetrics | null = null;
   let previousTime: number | null = null;
+  const validMoves: RunMove[] = [];
 
   for (const move of moves) {
     if (
@@ -68,6 +69,7 @@ export function verifyRun(board: Board, moves: unknown, serverElapsedMs: number)
     currentBoard = result.board;
     metrics = result.metrics;
     previousTime = move.time;
+    validMoves.push({ row: move.row, col: move.col, time: move.time });
   }
 
   if (!metrics || !previousTime || getStatus(metrics).status !== "board-cleared") {
@@ -85,5 +87,9 @@ export function verifyRun(board: Board, moves: unknown, serverElapsedMs: number)
     };
   }
 
-  return { ok: true, result: { completionTimeMs: previousTime, clickCount: moves.length } };
+  return {
+    ok: true,
+    result: { completionTimeMs: previousTime, clickCount: moves.length },
+    moves: validMoves,
+  };
 }

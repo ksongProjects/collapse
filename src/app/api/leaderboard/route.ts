@@ -1,4 +1,4 @@
-import { MongoServerError, ObjectId } from "mongodb";
+import { MongoServerError, ObjectId, type WithId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
@@ -9,6 +9,7 @@ import {
   getRunsCollection,
   isMongoConfigured,
   mapLeaderboardDocument,
+  type LeaderboardDocument,
 } from "@/lib/mongodb";
 import { isLeaderboardView } from "@/lib/seasons";
 import { isDifficultyId } from "@/lib/difficulty";
@@ -93,7 +94,8 @@ export async function POST(request: Request) {
     }
 
     const collection = await getLeaderboardCollection();
-    const document = {
+    const reasons = run.reviewReasons ?? [];
+    const document: WithId<LeaderboardDocument> = {
       // Reusing the run's id means each run can only be saved once.
       _id: run._id,
       playerName,
@@ -102,11 +104,15 @@ export async function POST(request: Request) {
       completionTimeMs: run.result.completionTimeMs,
       createdAt: new Date(),
       ...(run.dailyDate && { dailyDate: run.dailyDate }),
+      ...(reasons.length > 0 && { review: { status: "pending" as const, reasons } }),
     };
 
     await collection.insertOne(document);
 
-    return NextResponse.json({ record: mapLeaderboardDocument(document) }, { status: 201 });
+    return NextResponse.json(
+      { record: mapLeaderboardDocument(document), underReview: reasons.length > 0 },
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof MongoServerError && error.code === DUPLICATE_KEY_CODE) {
       return NextResponse.json({ error: "This win is already saved." }, { status: 409 });
