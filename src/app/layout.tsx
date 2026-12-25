@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { MusicPlayer } from "@/components/music-player";
 import "./globals.css";
 
 const REPOSITORY_URL = "https://github.com/ksongProjects/collapse";
@@ -29,6 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="app-body">
+        <MusicPlayer />
         <main className="app-main site-shell">{children}</main>
         <footer className="site-footer site-shell">
           <div className="panel site-footer-panel">
