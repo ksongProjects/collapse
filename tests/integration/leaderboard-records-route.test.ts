@@ -78,12 +78,14 @@ describe("/api/leaderboard/records", () => {
     expect(collection.find).toHaveBeenCalledWith({
       difficulty: "hard",
       clickCount: { $gte: 1 },
+      "review.status": { $nin: ["pending", "rejected"] },
       createdAt: { $lt: CURRENT_SEASON_START },
       playerName: { $regex: "a\\.b", $options: "i" },
     });
     expect(collection.countDocuments).toHaveBeenLastCalledWith({
       difficulty: "hard",
       clickCount: { $gte: 1 },
+      "review.status": { $nin: ["pending", "rejected"] },
       createdAt: { $lt: CURRENT_SEASON_START },
       $or: [
         { completionTimeMs: { $lt: 90_000 } },

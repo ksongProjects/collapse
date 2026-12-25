@@ -35,6 +35,7 @@ export function buildRecordsFilter({ difficulty, view }: RecordsScope, query = "
   return {
     difficulty,
     clickCount: { $gte: 1 },
+    "review.status": { $nin: ["pending", "rejected"] },
     ...buildViewFilter(view),
     ...buildNameMatch(query),
   };

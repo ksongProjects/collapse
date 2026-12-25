@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
+import { findReviewReasons } from "@/lib/bot-checks";
 import { getRunsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { verifyRun } from "@/lib/runs";
 
@@ -46,7 +47,12 @@ export async function POST(request: Request) {
 
     await collection.updateOne(
       { _id: run._id, result: { $exists: false } },
-      { $set: { result: verification.result } },
+      {
+        $set: {
+          result: verification.result,
+          reviewReasons: findReviewReasons(verification.moves),
+        },
+      },
     );
 
     return NextResponse.json(verification.result);

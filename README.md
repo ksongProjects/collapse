@@ -65,6 +65,10 @@ Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/so
 - `POST /api/leaderboard` only saves verified runs, once each.
 - The clock starts when the board appears and stops when the last move is pressed.
 
+## Bot Checks
+
+`src/lib/bot-checks.ts` flags verified runs that are faster or more evenly timed than people play. Flagged wins are saved with `review.status: "pending"` and stay off the leaderboards until they are approved.
+
 ## Leaderboard Shape
 
 Each saved record includes:

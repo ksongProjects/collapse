@@ -6,6 +6,7 @@ import {
   type WithId,
 } from "mongodb";
 
+import { type ReviewReason } from "@/lib/bot-checks";
 import { type DifficultyId } from "@/lib/difficulty";
 import { type Board } from "@/lib/game";
 import { type RunResult } from "@/lib/runs";
@@ -21,6 +22,8 @@ export interface LeaderboardDocument {
   createdAt: Date;
   /** Set for wins on a daily board, as YYYY-MM-DD in UTC. */
   dailyDate?: string;
+  /** Set when the run looked automated. Only approved ones are listed. */
+  review?: { status: "pending" | "approved" | "rejected"; reasons: ReviewReason[] };
 }
 
 /** A board issued by the server. Its id becomes the leaderboard record's id. */
@@ -32,6 +35,7 @@ export interface RunDocument {
   dailyDate?: string;
   /** Set once the finished run has been verified. */
   result?: RunResult;
+  reviewReasons?: ReviewReason[];
 }
 
 export interface DailyBoardDocument {
