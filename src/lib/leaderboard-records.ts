@@ -3,8 +3,14 @@ import { type WithId } from "mongodb";
 import { type DifficultyId } from "@/lib/difficulty";
 import { type LeaderboardEntry } from "@/lib/leaderboard";
 import { type LeaderboardDocument } from "@/lib/mongodb";
+import { buildViewFilter, type LeaderboardView } from "@/lib/seasons";
 
 export const LEADERBOARD_RECORDS_PAGE_SIZE = 50;
+
+export interface RecordsScope {
+  difficulty: DifficultyId;
+  view: LeaderboardView;
+}
 
 export interface RankedLeaderboardEntry extends LeaderboardEntry {
   rank: number;
@@ -25,23 +31,25 @@ function buildNameMatch(query: string) {
   return query ? { playerName: { $regex: escapeRegExp(query), $options: "i" } } : {};
 }
 
-export function buildRecordsFilter(difficulty: DifficultyId, query: string) {
-  return { difficulty, clickCount: { $gte: 1 }, ...buildNameMatch(query) };
+export function buildRecordsFilter({ difficulty, view }: RecordsScope, query = "") {
+  return {
+    difficulty,
+    clickCount: { $gte: 1 },
+    ...buildViewFilter(view),
+    ...buildNameMatch(query),
+  };
 }
 
 /** `_id` makes the order stable across pages. */
 export const RECORDS_SORT = { completionTimeMs: 1, clickCount: 1, createdAt: 1, _id: 1 } as const;
 
 /** Matches every record that places ahead of the given one under RECORDS_SORT. */
-export function buildRecordsAheadFilter({
-  _id,
-  difficulty,
-  completionTimeMs,
-  clickCount,
-  createdAt,
-}: WithId<LeaderboardDocument>) {
+export function buildRecordsAheadFilter(
+  scope: RecordsScope,
+  { _id, completionTimeMs, clickCount, createdAt }: WithId<LeaderboardDocument>,
+) {
   return {
-    ...buildRecordsFilter(difficulty, ""),
+    ...buildRecordsFilter(scope),
     $or: [
       { completionTimeMs: { $lt: completionTimeMs } },
       { completionTimeMs, clickCount: { $gte: 1, $lt: clickCount } },

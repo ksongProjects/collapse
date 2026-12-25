@@ -2,6 +2,7 @@ import { MongoServerError, ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
+import { buildRecordsFilter, RECORDS_SORT } from "@/lib/leaderboard-records";
 import {
   getLeaderboardCollection,
   getRunsCollection,
@@ -32,11 +33,8 @@ export async function GET(request: Request) {
   try {
     const collection = await getLeaderboardCollection();
     const records = await collection
-      .find({
-        difficulty,
-        clickCount: { $gte: 1 },
-      })
-      .sort({ completionTimeMs: 1, clickCount: 1, createdAt: 1 })
+      .find(buildRecordsFilter({ difficulty, view: "season" }))
+      .sort(RECORDS_SORT)
       .limit(10)
       .toArray();
 

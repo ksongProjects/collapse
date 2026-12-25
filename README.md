@@ -50,6 +50,10 @@ Notes:
 - The required leaderboard index is created automatically on first request.
 - Scores are derived from the winning completion time and the active board preset, since the game itself is time-based.
 
+## Seasons
+
+The current season starts at `CURRENT_SEASON_START` in `src/lib/seasons.ts`. Older wins stay in the database and appear under Archive on `/leaderboard`.
+
 ## Verified Runs
 
 - `POST /api/runs` creates the board on the server and stores it in `game_runs`. MongoDB deletes runs after a day.

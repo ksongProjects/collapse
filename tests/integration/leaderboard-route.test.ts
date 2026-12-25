@@ -29,6 +29,7 @@ import {
   getRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import { CURRENT_SEASON_START } from "@/lib/seasons";
 
 describe("/api/leaderboard", () => {
   const queryChain = {
@@ -94,11 +95,13 @@ describe("/api/leaderboard", () => {
     expect(collection.find).toHaveBeenCalledWith({
       difficulty: "easy",
       clickCount: { $gte: 1 },
+      createdAt: { $gte: CURRENT_SEASON_START },
     });
     expect(queryChain.sort).toHaveBeenCalledWith({
       completionTimeMs: 1,
       clickCount: 1,
       createdAt: 1,
+      _id: 1,
     });
   });
 

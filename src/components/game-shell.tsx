@@ -48,6 +48,7 @@ import {
   REMOVAL_ANIMATION_MS,
   type RunMove,
 } from "@/lib/runs";
+import { CURRENT_SEASON } from "@/lib/seasons";
 
 const DEFAULT_DIFFICULTY: DifficultyId = "easy";
 const DEFAULT_PRESET = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
@@ -942,7 +943,7 @@ export function GameShell() {
           </section>
 
           <section className="panel leaderboard-panel">
-            <p className="eyebrow">Leaderboard</p>
+            <p className="eyebrow">Leaderboard | Season {CURRENT_SEASON}</p>
             <h2>{getDifficultyLabel(difficulty)} wins</h2>
             <p className="note-text">Faster time ranks higher. Fewer clicks break ties.</p>
 
