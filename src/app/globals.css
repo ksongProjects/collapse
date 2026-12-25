@@ -646,6 +646,13 @@ h3 {
   flex-shrink: 0;
 }
 
+.board-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
 .leaderboard-tabs,
 .leaderboard-views {
   display: flex;

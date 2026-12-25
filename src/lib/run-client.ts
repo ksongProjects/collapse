@@ -33,6 +33,7 @@ export function waitUntilVisible(signal: AbortSignal): Promise<void> {
 /** Returns null when the server cannot issue a run. The game is then unranked. */
 export async function requestRun(
   difficulty: DifficultyId,
+  daily: boolean,
   signal: AbortSignal,
 ): Promise<IssuedRun | null> {
   const controller = new AbortController();
@@ -44,7 +45,7 @@ export async function requestRun(
     const response = await fetch("/api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ difficulty }),
+      body: JSON.stringify({ difficulty, daily }),
       signal: controller.signal,
     });
     const payload = (await response.json()) as Partial<IssuedRun>;

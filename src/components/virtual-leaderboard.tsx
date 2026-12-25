@@ -13,6 +13,12 @@ const OVERSCAN_ROWS = 8;
 const LOAD_AHEAD_ROWS = 20;
 const FALLBACK_VIEWPORT_HEIGHT = 600;
 
+const EMPTY_MESSAGES: Record<LeaderboardView, string> = {
+  season: "No wins saved for this difficulty yet.",
+  daily: "No one has cleared today's board yet.",
+  archive: "No archived wins for this difficulty.",
+};
+
 export function VirtualLeaderboard({
   view,
   difficulty,
@@ -145,7 +151,7 @@ export function VirtualLeaderboard({
         {!error && nextOffset !== null ? <p className="leaderboard-message">Loading...</p> : null}
         {!error && nextOffset === null && records.length === 0 ? (
           <p className="leaderboard-message">
-            {query ? `No players match "${query}".` : "No wins saved for this difficulty yet."}
+            {query ? `No players match "${query}".` : EMPTY_MESSAGES[view]}
           </p>
         ) : null}
       </div>
