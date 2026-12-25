@@ -5,7 +5,8 @@ const PAGE_SIZE = 50;
 async function mockRecords(page: Page, totals: Record<string, number>) {
   await page.route("**/api/leaderboard/records?*", async (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const difficulty = params.get("difficulty") ?? "";
+    const isArchive = params.get("view") === "archive";
+    const difficulty = `${isArchive ? "archive-" : ""}${params.get("difficulty")}`;
     const offset = Number(params.get("offset"));
     const query = (params.get("q") ?? "").toLowerCase();
     const matches = Array.from({ length: totals[difficulty] ?? 0 }, (_, index) => ({
@@ -44,7 +45,7 @@ test("scrolls through every record while rendering only a few rows", async ({ pa
     await expect(list.getByText("#1000", { exact: true })).toBeVisible({ timeout: 100 });
   }).toPass({ timeout: 20_000, intervals: [50] });
 
-  expect(await rows.count()).toBeLessThan(50);
+  expect(await rows.count()).toBeLessThan(60);
 
   // The page itself must not scroll, only the list.
   expect(
@@ -55,7 +56,7 @@ test("scrolls through every record while rendering only a few rows", async ({ pa
 });
 
 test("switches difficulty tabs and filters by player name", async ({ page }) => {
-  await mockRecords(page, { easy: 200, medium: 3, hard: 0 });
+  await mockRecords(page, { easy: 200, medium: 3, hard: 0, "archive-easy": 30 });
   await page.goto("/leaderboard?difficulty=medium");
 
   await expect(page.getByRole("tab", { name: "Medium" })).toHaveAttribute("aria-selected", "true");
@@ -67,6 +68,12 @@ test("switches difficulty tabs and filters by player name", async ({ page }) => 
 
   await page.getByRole("tab", { name: "Easy" }).click();
   await expect(page).toHaveURL(/difficulty=easy/);
+  await expect(page.getByText("200 wins")).toBeVisible();
+
+  await page.getByRole("button", { name: "Archive" }).click();
+  await expect(page).toHaveURL(/view=archive&difficulty=easy/);
+  await expect(page.getByText("30 wins")).toBeVisible();
+  await page.getByRole("button", { name: "Season 2" }).click();
   await expect(page.getByText("200 wins")).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Filter by player name" }).fill("zed");

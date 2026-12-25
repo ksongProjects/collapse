@@ -5,17 +5,20 @@ import { useEffect, useRef, useState } from "react";
 import { type DifficultyId } from "@/lib/difficulty";
 import { formatClickCount, formatPreciseDuration } from "@/lib/leaderboard";
 import { type LeaderboardRecordsPage, type RankedLeaderboardEntry } from "@/lib/leaderboard-records";
+import { type LeaderboardView } from "@/lib/seasons";
 
 /** Must match the height of .leaderboard-row in globals.css. */
-const ROW_HEIGHT = 60;
+const ROW_HEIGHT = 40;
 const OVERSCAN_ROWS = 8;
 const LOAD_AHEAD_ROWS = 20;
 const FALLBACK_VIEWPORT_HEIGHT = 600;
 
 export function VirtualLeaderboard({
+  view,
   difficulty,
   query,
 }: {
+  view: LeaderboardView;
   difficulty: DifficultyId;
   query: string;
 }) {
@@ -54,7 +57,7 @@ export function VirtualLeaderboard({
     }
 
     const controller = new AbortController();
-    const params = new URLSearchParams({ difficulty, offset: String(nextOffset) });
+    const params = new URLSearchParams({ view, difficulty, offset: String(nextOffset) });
 
     if (query) {
       params.set("q", query);
@@ -94,7 +97,7 @@ export function VirtualLeaderboard({
     void loadPage();
 
     return () => controller.abort();
-  }, [difficulty, nextOffset, query, shouldLoad]);
+  }, [difficulty, nextOffset, query, shouldLoad, view]);
 
   return (
     <>

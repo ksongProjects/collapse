@@ -12,6 +12,7 @@ jest.mock("@/lib/mongodb", () => ({
 import { GET } from "@/app/api/leaderboard/records/route";
 import { LEADERBOARD_RECORDS_PAGE_SIZE } from "@/lib/leaderboard-records";
 import { getLeaderboardCollection } from "@/lib/mongodb";
+import { CURRENT_SEASON_START } from "@/lib/seasons";
 
 function get(search: string) {
   return GET(new Request(`http://localhost/api/leaderboard/records${search}`));
@@ -32,7 +33,7 @@ describe("/api/leaderboard/records", () => {
     (getLeaderboardCollection as jest.Mock).mockResolvedValue(collection);
   });
 
-  it.each(["", "?difficulty=nope", "?difficulty=easy&offset=-1", "?difficulty=easy&offset=x"])(
+  it.each(["", "?difficulty=nope", "?difficulty=easy&view=x", "?difficulty=easy&offset=-1", "?difficulty=easy&offset=x"])(
     "rejects invalid parameters: %s",
     async (search) => {
       expect((await get(search)).status).toBe(400);
@@ -71,17 +72,19 @@ describe("/api/leaderboard/records", () => {
     ]);
     collection.countDocuments.mockResolvedValueOnce(1).mockResolvedValueOnce(6);
 
-    const page = await (await get("?difficulty=hard&q=a.b")).json();
+    const page = await (await get("?view=archive&difficulty=hard&q=a.b")).json();
 
     expect(page).toMatchObject({ total: 1, nextOffset: null, records: [{ rank: 7 }] });
     expect(collection.find).toHaveBeenCalledWith({
       difficulty: "hard",
       clickCount: { $gte: 1 },
+      createdAt: { $lt: CURRENT_SEASON_START },
       playerName: { $regex: "a\\.b", $options: "i" },
     });
     expect(collection.countDocuments).toHaveBeenLastCalledWith({
       difficulty: "hard",
       clickCount: { $gte: 1 },
+      createdAt: { $lt: CURRENT_SEASON_START },
       $or: [
         { completionTimeMs: { $lt: 90_000 } },
         { completionTimeMs: 90_000, clickCount: { $gte: 1, $lt: 80 } },
