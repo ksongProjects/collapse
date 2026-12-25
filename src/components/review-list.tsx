@@ -71,6 +71,11 @@ export function ReviewList({ initialRuns }: { initialRuns: FlaggedRun[] }) {
               <p className="leaderboard-meta">{run.reasons.join(" ")}</p>
             </div>
             <div className="review-actions">
+              {run.hasReplay ? (
+                <Link className="button leaderboard-link" href={`/replay/${run.id}`}>
+                  Watch
+                </Link>
+              ) : null}
               <button className="button" type="button" onClick={() => decide(run.id, "rejected")}>
                 Reject
               </button>

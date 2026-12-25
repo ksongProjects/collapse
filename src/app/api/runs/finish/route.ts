@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       {
         $set: {
           result: verification.result,
+          moves: verification.moves,
           reviewReasons: findReviewReasons(verification.moves),
         },
       },

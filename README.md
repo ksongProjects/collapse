@@ -69,6 +69,10 @@ Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/so
 
 `src/lib/bot-checks.ts` flags verified runs that are faster or more evenly timed than people play. Flagged wins are saved with `review.status: "pending"` and stay off the leaderboards until they are approved.
 
+## Replays
+
+Each saved win stores its board and moves in `replays`, and can be watched at `/replay/<id>`. Replays of the current daily board stay hidden until the day ends, because they give away how to clear it.
+
 ## Player Accounts
 
 - Players can claim a name with a password. Guests can still save wins under unclaimed names.

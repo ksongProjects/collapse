@@ -28,6 +28,8 @@ export default async function ReviewPage() {
     <ReviewList
       initialRuns={documents.map((document) => ({
         ...mapLeaderboardDocument(document),
+        // Admins can also watch replays of today's daily board.
+        hasReplay: document.hasReplay === true,
         reasons: (document.review?.reasons ?? []).map((reason) => REVIEW_REASONS[reason]),
       }))}
     />

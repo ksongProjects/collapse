@@ -8,6 +8,7 @@ jest.mock("@/lib/players", () => ({
 jest.mock("@/lib/mongodb", () => ({
   DUPLICATE_KEY_CODE: 11000,
   getLeaderboardCollection: jest.fn(),
+  getReplaysCollection: jest.fn(),
   getRunsCollection: jest.fn(),
   isMongoConfigured: jest.fn(),
   mapLeaderboardDocument: jest.fn((document: {
@@ -32,6 +33,7 @@ import { MongoServerError, ObjectId } from "mongodb";
 import { GET, POST } from "@/app/api/leaderboard/route";
 import {
   getLeaderboardCollection,
+  getReplaysCollection,
   getRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
@@ -170,6 +172,30 @@ describe("/api/leaderboard", () => {
 
       expect(collection.insertOne).toHaveBeenCalledWith(
         expect.objectContaining({ playerName: "kms", playerId: "kms" }),
+      );
+    });
+
+    it("keeps the board and moves for the replay", async () => {
+      const updateOne = jest.fn();
+      (getReplaysCollection as jest.Mock).mockResolvedValue({ updateOne });
+      const board = [[0, 0]];
+      const moves = [{ row: 0, col: 0, time: 900 }];
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        board,
+        moves,
+        result: { completionTimeMs: 900, clickCount: 1 },
+      });
+      await save({ runId: runId.toString(), playerName: "Ada" });
+
+      expect(updateOne).toHaveBeenCalledWith(
+        { _id: runId },
+        { $setOnInsert: { board, moves } },
+        { upsert: true },
+      );
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ hasReplay: true }),
       );
     });
 

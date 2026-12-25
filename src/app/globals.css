@@ -694,6 +694,52 @@ h3 {
   gap: 8px;
 }
 
+.replay-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.replay-link:hover {
+  color: var(--page-ink);
+}
+
+.replay-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.replay-page {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+.replay-canvas {
+  max-width: 100%;
+  max-height: calc(100dvh - 380px);
+  min-height: 260px;
+  margin: 0 auto;
+  background: #020617;
+  object-fit: contain;
+}
+
+.replay-status,
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
 .board-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
