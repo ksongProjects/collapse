@@ -47,7 +47,10 @@ export async function POST(request: Request) {
       ...(dailyDate && { dailyDate }),
     });
 
-    return NextResponse.json({ runId: runId.toString(), board }, { status: 201 });
+    return NextResponse.json(
+      { runId: runId.toString(), board, dailyDate: dailyDate ?? null },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Failed to start a run.", error);
 

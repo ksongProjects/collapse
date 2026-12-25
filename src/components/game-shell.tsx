@@ -43,7 +43,8 @@ import {
   type LeaderboardEntry,
 } from "@/lib/leaderboard";
 import { type Player } from "@/lib/player";
-import { finishRun, requestRun, waitUntilVisible } from "@/lib/run-client";
+import { describePersonalBest, updateGuestBest } from "@/lib/personal-best";
+import { finishRun, requestRun, waitUntilVisible, type FinishedRun } from "@/lib/run-client";
 import {
   MOVE_LOCK_MS,
   MOVEMENT_ANIMATION_MS,
@@ -83,13 +84,14 @@ interface BoardAnimation {
 interface ActiveRun {
   /** Null when the server could not issue the board, so the run is unranked. */
   id: string | null;
+  dailyDate: string | null;
   board: Board;
   moves: RunMove[];
   /** Null until the board has been shown. */
   startedAt: number | null;
   isOver: boolean;
-  /** Resolves to an error message, or null once the server has verified the win. */
-  verification: Promise<string | null> | null;
+  /** Set once the win has been sent to the server. */
+  verification: Promise<FinishedRun> | null;
 }
 
 interface Press {
@@ -162,6 +164,7 @@ export function GameShell() {
   const [boardReady, setBoardReady] = useState(false);
   const [isRanked, setIsRanked] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [bestNote, setBestNote] = useState<string | null>(null);
   const [clickCount, setClickCount] = useState(0);
 
   const [leaderboardRecords, setLeaderboardRecords] = useState<LeaderboardEntry[]>([]);
@@ -199,6 +202,7 @@ export function GameShell() {
     setIsRanked(true);
     setElapsedMs(0);
     setClickCount(0);
+    setBestNote(null);
     setPlayerName("");
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -218,6 +222,7 @@ export function GameShell() {
 
       runRef.current = {
         id: issuedRun?.runId ?? null,
+        dailyDate: issuedRun?.dailyDate ?? null,
         board: nextBoard,
         moves: [],
         startedAt: null,
@@ -717,6 +722,7 @@ export function GameShell() {
 
       if (nextStatus === "board-cleared" && run.id !== null) {
         run.verification = finishRun(run.id, run.moves);
+        void showPersonalBest(run, run.verification, time);
       }
 
       setSubmitError(null);
@@ -731,6 +737,27 @@ export function GameShell() {
       startedAt: performance.now(),
       nextStatus,
     });
+  }
+
+  async function showPersonalBest(
+    run: ActiveRun,
+    verification: Promise<FinishedRun>,
+    timeMs: number,
+  ) {
+    const { best } = await verification;
+
+    if (!best) {
+      return;
+    }
+
+    const previousBestMs = best.isGuest
+      ? updateGuestBest(difficulty, run.dailyDate, timeMs)
+      : best.previousBestMs;
+
+    // The player may already have started another game.
+    if (runRef.current === run) {
+      setBestNote(describePersonalBest(timeMs, previousBestMs));
+    }
   }
 
   async function handleSubmitWin(event: FormEvent<HTMLFormElement>) {
@@ -754,7 +781,7 @@ export function GameShell() {
     setSubmitSuccess(null);
 
     try {
-      const verificationError = await run.verification;
+      const { error: verificationError } = await run.verification;
 
       if (verificationError) {
         throw new Error(verificationError);
@@ -895,8 +922,14 @@ export function GameShell() {
                       <h3 className="overlay-title">You Win</h3>
                       <p className="overlay-text">
                         Difficulty: {getDifficultyLabel(difficulty)}. Final time:{" "}
-                        {formatDuration(elapsedMs)}. Final clicks: {formatClickCount(clickCount)}.
+                        {formatPreciseDuration(elapsedMs)}. Final clicks:{" "}
+                        {formatClickCount(clickCount)}.
                       </p>
+                      {bestNote ? (
+                        <p className="best-note" role="status">
+                          {bestNote}
+                        </p>
+                      ) : null}
 
                       {isRanked ? (
                         <form className="winner-form" onSubmit={handleSubmitWin}>

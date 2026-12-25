@@ -2,10 +2,47 @@ import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { findReviewReasons } from "@/lib/bot-checks";
-import { getRunsCollection, isMongoConfigured } from "@/lib/mongodb";
+import { buildRecordsFilter } from "@/lib/leaderboard-records";
+import {
+  getLeaderboardCollection,
+  getRunsCollection,
+  isMongoConfigured,
+  type RunDocument,
+} from "@/lib/mongodb";
+import { getSessionPlayer } from "@/lib/players";
 import { verifyRun } from "@/lib/runs";
 
 export const runtime = "nodejs";
+
+/** The signed-in player's fastest saved win on the same kind of board. */
+async function getPlayerBest({ difficulty, dailyDate }: RunDocument) {
+  try {
+    const player = await getSessionPlayer();
+
+    if (!player) {
+      return { isGuest: true, previousBestMs: null };
+    }
+
+    const best = await (
+      await getLeaderboardCollection()
+    ).findOne(
+      {
+        ...buildRecordsFilter({ difficulty, view: dailyDate ? "daily" : "season" }),
+        // A run started before midnight still belongs to the day before.
+        ...(dailyDate && { dailyDate }),
+        playerId: player.id,
+      },
+      { sort: { completionTimeMs: 1 } },
+    );
+
+    return { isGuest: false, previousBestMs: best?.completionTimeMs ?? null };
+  } catch (error) {
+    // The run is already verified, so a missing comparison must not fail it.
+    console.error("Failed to load a personal best.", error);
+
+    return null;
+  }
+}
 
 export async function POST(request: Request) {
   // Read the clock first so that database time does not count against the player.
@@ -36,7 +73,7 @@ export async function POST(request: Request) {
 
     // A repeated request, for example after a lost response, keeps the first result.
     if (run.result) {
-      return NextResponse.json(run.result);
+      return NextResponse.json({ ...run.result, best: await getPlayerBest(run) });
     }
 
     const verification = verifyRun(run.board, body.moves, receivedAt - run.issuedAt.getTime());
@@ -56,7 +93,7 @@ export async function POST(request: Request) {
       },
     );
 
-    return NextResponse.json(verification.result);
+    return NextResponse.json({ ...verification.result, best: await getPlayerBest(run) });
   } catch (error) {
     console.error("Failed to verify a run.", error);
 

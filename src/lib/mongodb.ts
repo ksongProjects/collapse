@@ -154,6 +154,11 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
           name: "dailyDate_difficulty_time",
           partialFilterExpression: { dailyDate: { $exists: true } },
         },
+        {
+          key: { playerId: 1, difficulty: 1, completionTimeMs: 1 },
+          name: "playerId_difficulty_time",
+          partialFilterExpression: { playerId: { $exists: true } },
+        },
       ])
       .then(() => undefined);
   }

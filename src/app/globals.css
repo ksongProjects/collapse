@@ -696,6 +696,7 @@ h3 {
 
 .replay-link {
   display: inline-flex;
+  vertical-align: bottom;
   align-items: center;
   gap: 6px;
   color: inherit;
@@ -738,6 +739,12 @@ h3 {
 .replay-slider {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.best-note {
+  margin-top: 8px;
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 
 .board-modes {
