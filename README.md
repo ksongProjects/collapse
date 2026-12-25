@@ -73,6 +73,10 @@ Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/so
 
 Each saved win stores its board and moves in `replays`, and can be watched at `/replay/<id>`. Replays of the current daily board stay hidden until the day ends, because they give away how to clear it.
 
+## Personal Bests
+
+After each verified win the game compares the time with the player's best for the same difficulty and season, or the same daily board. Signed-in players are compared with their saved wins. Guests' bests are kept in their browser.
+
 ## Player Accounts
 
 - Players can claim a name with a password. Guests can still save wins under unclaimed names.

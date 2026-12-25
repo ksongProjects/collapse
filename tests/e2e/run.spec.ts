@@ -17,7 +17,7 @@ async function mockServer(page: Page) {
   );
   await page.route("**/api/runs/finish", (route) => {
     sent.finish = route.request().postDataJSON();
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: { best: { isGuest: true, previousBestMs: null } } });
   });
   await page.route("**/api/leaderboard", (route) => {
     sent.save = route.request().postDataJSON();
@@ -86,6 +86,22 @@ test("stays playable but unranked when the server is unreachable", async ({ page
 
   await expect(page.getByText("the win cannot be saved")).toBeVisible();
   await expect(page.getByText("In Play")).toBeVisible();
+});
+
+test("compares a guest's win with their best in this browser", async ({ page }) => {
+  await mockServer(page);
+  await page.goto("/");
+
+  for (const note of [/First win here/, /off your best of 00:\d\d\.\d{3}|New personal best/]) {
+    for (const { x, y } of await cellPositions(page)) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(80);
+    }
+
+    await expect(page.getByText(note)).toBeVisible();
+    await page.getByRole("button", { name: "New Game" }).last().click();
+    await expect(page.getByText("You Win")).toBeHidden();
+  }
 });
 
 test("switches to the daily board and its leaderboard", async ({ page }) => {

@@ -1,6 +1,9 @@
 /** @jest-environment node */
 
+jest.mock("@/lib/players", () => ({ getSessionPlayer: jest.fn() }));
+
 jest.mock("@/lib/mongodb", () => ({
+  getLeaderboardCollection: jest.fn(),
   getDailyBoardsCollection: jest.fn(),
   getRunsCollection: jest.fn(),
   DUPLICATE_KEY_CODE: 11000,
@@ -11,7 +14,12 @@ import { MongoServerError, ObjectId } from "mongodb";
 
 import { POST as finish } from "@/app/api/runs/finish/route";
 import { POST as start } from "@/app/api/runs/route";
-import { getDailyBoardsCollection, getRunsCollection } from "@/lib/mongodb";
+import {
+  getDailyBoardsCollection,
+  getLeaderboardCollection,
+  getRunsCollection,
+} from "@/lib/mongodb";
+import { getSessionPlayer } from "@/lib/players";
 
 const post = (body: unknown) =>
   new Request("http://localhost/", { method: "POST", body: JSON.stringify(body) });
@@ -94,6 +102,31 @@ describe("/api/runs", () => {
       );
     });
 
+    it("compares a signed-in player with their best on the same daily board", async () => {
+      const findBest = jest.fn().mockResolvedValue({ completionTimeMs: 1300 });
+      (getSessionPlayer as jest.Mock).mockResolvedValueOnce({ id: "kms" });
+      (getLeaderboardCollection as jest.Mock).mockResolvedValue({ findOne: findBest });
+      collection.findOne.mockResolvedValue(run({ difficulty: "easy", dailyDate: "2026-12-24" }));
+      const response = await finish(post({ runId: _id.toString(), moves }));
+
+      expect((await response.json()).best).toEqual({ isGuest: false, previousBestMs: 1300 });
+      expect(findBest.mock.calls[0][0]).toMatchObject({
+        playerId: "kms",
+        difficulty: "easy",
+        dailyDate: "2026-12-24",
+      });
+    });
+
+    it("still verifies the run when the best cannot be loaded", async () => {
+      jest.spyOn(console, "error").mockImplementationOnce(() => {});
+      (getSessionPlayer as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+      collection.findOne.mockResolvedValue(run());
+      const response = await finish(post({ runId: _id.toString(), moves }));
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).best).toBeNull();
+    });
+
     it("rejects a time shorter than the server measured", async () => {
       collection.findOne.mockResolvedValue(run({ issuedAt: new Date(Date.now() - 20_000) }));
 
@@ -106,7 +139,7 @@ describe("/api/runs", () => {
       collection.findOne.mockResolvedValue(run({ result }));
       const response = await finish(post({ runId: _id.toString(), moves }));
 
-      await expect(response.json()).resolves.toEqual(result);
+      await expect(response.json()).resolves.toMatchObject(result);
       expect(collection.updateOne).not.toHaveBeenCalled();
     });
 
