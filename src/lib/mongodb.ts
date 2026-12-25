@@ -87,6 +87,20 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
   return collection;
 }
 
+/**
+ * Ranks by whole seconds, matching what formatDuration displays, so that runs
+ * showing the same time are ordered by clicks. Raw milliseconds only separate
+ * runs that also have equal clicks.
+ */
+export function buildLeaderboardPipeline(difficulty: DifficultyId) {
+  return [
+    { $match: { difficulty, clickCount: { $gte: 1 } } },
+    { $addFields: { completionSeconds: { $floor: { $divide: ["$completionTimeMs", 1000] } } } },
+    { $sort: { completionSeconds: 1, clickCount: 1, completionTimeMs: 1, createdAt: 1 } },
+    { $limit: 10 },
+  ];
+}
+
 export function mapLeaderboardDocument(document: WithId<LeaderboardDocument>) {
   return {
     id: document._id.toString(),
