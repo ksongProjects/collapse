@@ -10,6 +10,8 @@ import {
   type MouseEvent,
 } from "react";
 
+import Link from "next/link";
+
 import { DifficultySelect } from "@/components/difficulty-select";
 import {
   DIFFICULTY_ORDER,
@@ -836,6 +838,13 @@ export function GameShell() {
                 </>
               ) : null}
             </div>
+
+            <Link
+              className="button leaderboard-link leaderboard-page-button"
+              href={`/leaderboard?difficulty=${difficulty}`}
+            >
+              View full leaderboard
+            </Link>
           </section>
         </aside>
       </div>
