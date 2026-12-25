@@ -1,15 +1,17 @@
 /** @jest-environment node */
 
 jest.mock("@/lib/mongodb", () => ({
+  getDailyBoardsCollection: jest.fn(),
   getRunsCollection: jest.fn(),
+  DUPLICATE_KEY_CODE: 11000,
   isMongoConfigured: jest.fn(() => true),
 }));
 
-import { ObjectId } from "mongodb";
+import { MongoServerError, ObjectId } from "mongodb";
 
 import { POST as finish } from "@/app/api/runs/finish/route";
 import { POST as start } from "@/app/api/runs/route";
-import { getRunsCollection } from "@/lib/mongodb";
+import { getDailyBoardsCollection, getRunsCollection } from "@/lib/mongodb";
 
 const post = (body: unknown) =>
   new Request("http://localhost/", { method: "POST", body: JSON.stringify(body) });
@@ -34,6 +36,36 @@ describe("/api/runs", () => {
       difficulty: "hard",
       board,
       issuedAt: expect.any(Date),
+    });
+  });
+
+  describe("daily boards", () => {
+    const board = [[0, 0]];
+    const daily = { insertOne: jest.fn(), findOne: jest.fn() };
+
+    beforeEach(() => {
+      daily.insertOne.mockReset();
+      daily.findOne.mockReset();
+      (getDailyBoardsCollection as jest.Mock).mockResolvedValue(daily);
+    });
+
+    it("gives everyone the stored board", async () => {
+      daily.findOne.mockResolvedValue({ board });
+      const { board: issued } = await (await start(post({ difficulty: "easy", daily: true }))).json();
+
+      expect(issued).toEqual(board);
+      expect(daily.insertOne).not.toHaveBeenCalled();
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ dailyDate: new Date().toISOString().slice(0, 10) }),
+      );
+    });
+
+    it("uses the other board when two players start the day at once", async () => {
+      daily.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce({ board });
+      daily.insertOne.mockRejectedValue(new MongoServerError({ code: 11000 }));
+      const response = await start(post({ difficulty: "easy", daily: true }));
+
+      expect((await response.json()).board).toEqual(board);
     });
   });
 

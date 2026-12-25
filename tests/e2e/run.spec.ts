@@ -88,6 +88,22 @@ test("stays playable but unranked when the server is unreachable", async ({ page
   await expect(page.getByText("In Play")).toBeVisible();
 });
 
+test("switches to the daily board and its leaderboard", async ({ page }) => {
+  await mockServer(page);
+  await page.goto("/");
+  await expect(page.getByText("In Play")).toBeVisible();
+
+  const dailyRun = page.waitForRequest("**/api/runs");
+  await page.getByRole("button", { name: "Daily" }).click();
+
+  expect((await dailyRun).postDataJSON()).toEqual({ difficulty: "easy", daily: true });
+  await expect(page.getByRole("heading", { name: "Daily Easy wins" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View full leaderboard" })).toHaveAttribute(
+    "href",
+    "/leaderboard?view=daily&difficulty=easy",
+  );
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 740 } });
 

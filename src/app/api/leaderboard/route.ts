@@ -4,23 +4,28 @@ import { NextResponse } from "next/server";
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
 import { buildRecordsFilter, RECORDS_SORT } from "@/lib/leaderboard-records";
 import {
+  DUPLICATE_KEY_CODE,
   getLeaderboardCollection,
   getRunsCollection,
   isMongoConfigured,
   mapLeaderboardDocument,
 } from "@/lib/mongodb";
+import { isLeaderboardView } from "@/lib/seasons";
 import { isDifficultyId } from "@/lib/difficulty";
 
 export const runtime = "nodejs";
 
-const DUPLICATE_KEY_CODE = 11000;
-
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const difficulty = searchParams.get("difficulty");
+  const view = searchParams.get("view") ?? "season";
 
   if (!difficulty || !isDifficultyId(difficulty)) {
     return NextResponse.json({ error: "A valid difficulty is required." }, { status: 400 });
+  }
+
+  if (!isLeaderboardView(view)) {
+    return NextResponse.json({ error: "A valid view is required." }, { status: 400 });
   }
 
   if (!isMongoConfigured()) {
@@ -33,7 +38,7 @@ export async function GET(request: Request) {
   try {
     const collection = await getLeaderboardCollection();
     const records = await collection
-      .find(buildRecordsFilter({ difficulty, view: "season" }))
+      .find(buildRecordsFilter({ difficulty, view }))
       .sort(RECORDS_SORT)
       .limit(10)
       .toArray();
@@ -96,6 +101,7 @@ export async function POST(request: Request) {
       clickCount: run.result.clickCount,
       completionTimeMs: run.result.completionTimeMs,
       createdAt: new Date(),
+      ...(run.dailyDate && { dailyDate: run.dailyDate }),
     };
 
     await collection.insertOne(document);

@@ -152,6 +152,7 @@ export function GameShell() {
 
   const [difficulty, setDifficulty] = useState<DifficultyId>(DEFAULT_DIFFICULTY);
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>(DEFAULT_DIFFICULTY);
+  const [isDaily, setIsDaily] = useState(false);
   const [boardSeed, setBoardSeed] = useState(0);
   const [board, setBoard] = useState<Board>(createEmptyBoard(DEFAULT_PRESET.size));
   const [palette, setPalette] = useState<readonly PaletteColor[]>([]);
@@ -202,7 +203,7 @@ export function GameShell() {
 
     async function loadRun() {
       await waitUntilVisible(controller.signal);
-      const issuedRun = await requestRun(difficulty, controller.signal);
+      const issuedRun = await requestRun(difficulty, isDaily, controller.signal);
 
       if (controller.signal.aborted) {
         return;
@@ -229,7 +230,7 @@ export function GameShell() {
     void loadRun();
 
     return () => controller.abort();
-  }, [activePreset.colorCount, activePreset.size, boardSeed, difficulty]);
+  }, [activePreset.colorCount, activePreset.size, boardSeed, difficulty, isDaily]);
 
   useEffect(() => {
     return () => {
@@ -253,7 +254,7 @@ export function GameShell() {
       setLeaderboardError(null);
 
       try {
-        const response = await fetch(`/api/leaderboard?difficulty=${difficulty}`, {
+        const response = await fetch(`/api/leaderboard?difficulty=${difficulty}${isDaily ? "&view=daily" : ""}`, {
           cache: "no-store",
         });
         const payload = (await response.json().catch(() => null)) as unknown;
@@ -294,11 +295,11 @@ export function GameShell() {
     return () => {
       isActive = false;
     };
-  }, [difficulty, leaderboardReloadToken]);
+  }, [difficulty, isDaily, leaderboardReloadToken]);
 
   useEffect(() => {
     setLeaderboardPage(0);
-  }, [difficulty]);
+  }, [difficulty, isDaily]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -757,7 +758,7 @@ export function GameShell() {
       setPlayerName(sanitizedName);
       setHasSubmittedWin(true);
       setSubmitSuccess(
-        `Saved ${sanitizedName} to the ${getDifficultyLabel(difficulty)} leaderboard.`,
+        `Saved ${sanitizedName} to the ${boardLabel} leaderboard.`,
       );
       setLeaderboardReloadToken((current) => current + 1);
     } catch (error) {
@@ -801,6 +802,8 @@ export function GameShell() {
   const hasLeaderboardSecondPage = leaderboardRecords.length > LEADERBOARD_PAGE_SIZE;
   const leaderboardStartRank = leaderboardPage * LEADERBOARD_PAGE_SIZE;
 
+  const boardLabel = `${isDaily ? "Daily " : ""}${getDifficultyLabel(difficulty)}`;
+
   return (
     <div ref={shellRef} className="page-stack">
       <section className="panel hero-panel">
@@ -819,7 +822,7 @@ export function GameShell() {
             <div className="section-top-copy">
               <p className="eyebrow">Board</p>
               <h2>
-                {getDifficultyLabel(difficulty)} | {activePreset.size.columns} x{" "}
+                {boardLabel} | {activePreset.size.columns} x{" "}
                 {activePreset.size.rows} | {activePreset.colorCount} colors
               </h2>
             </div>
@@ -837,7 +840,7 @@ export function GameShell() {
 
           {boardReady && !isRanked ? (
             <p className="note-text unranked-note">
-              Could not reach the server. You can play this board, but the win cannot be saved.
+              Could not reach the server. You can play this random board, but the win cannot be saved.
             </p>
           ) : null}
 
@@ -925,8 +928,30 @@ export function GameShell() {
         <aside className="sidebar">
           <section className="panel setup-panel">
             <p className="eyebrow">Setup</p>
-            <h2>Choose difficulty</h2>
-            <p className="note-text">Each difficulty locks its own board size and color count.</p>
+            <h2>Choose your board</h2>
+            <div className="board-modes" role="group" aria-label="Board type">
+              <button
+                className="button leaderboard-tab"
+                type="button"
+                aria-pressed={!isDaily}
+                onClick={() => setIsDaily(false)}
+              >
+                Random
+              </button>
+              <button
+                className="button leaderboard-tab"
+                type="button"
+                aria-pressed={isDaily}
+                onClick={() => setIsDaily(true)}
+              >
+                Daily
+              </button>
+            </div>
+            <p className="note-text">
+              {isDaily
+                ? "Everyone plays the same board, and it can always be cleared. A new one starts at midnight UTC."
+                : "Every game is a new board."}
+            </p>
 
             <DifficultySelect
               label="Difficulty"
@@ -943,8 +968,8 @@ export function GameShell() {
           </section>
 
           <section className="panel leaderboard-panel">
-            <p className="eyebrow">Leaderboard | Season {CURRENT_SEASON}</p>
-            <h2>{getDifficultyLabel(difficulty)} wins</h2>
+            <p className="eyebrow">Leaderboard | {isDaily ? "Today" : `Season ${CURRENT_SEASON}`}</p>
+            <h2>{boardLabel} wins</h2>
             <p className="note-text">Faster time ranks higher. Fewer clicks break ties.</p>
 
             <div className="leaderboard-body">
@@ -953,7 +978,9 @@ export function GameShell() {
                 <p className="leaderboard-empty">{leaderboardError}</p>
               ) : null}
               {!leaderboardLoading && !leaderboardError && leaderboardRecords.length === 0 ? (
-                <p className="leaderboard-empty">No wins saved for this difficulty yet.</p>
+                <p className="leaderboard-empty">{isDaily
+                    ? "No one has cleared today's board yet."
+                    : "No wins saved for this difficulty yet."}</p>
               ) : null}
 
               {!leaderboardLoading && !leaderboardError && leaderboardRecords.length > 0 ? (
@@ -990,7 +1017,7 @@ export function GameShell() {
 
             <Link
               className="button leaderboard-link leaderboard-page-button"
-              href={`/leaderboard?difficulty=${difficulty}`}
+              href={`/leaderboard?view=${isDaily ? "daily" : "season"}&difficulty=${difficulty}`}
             >
               View full leaderboard
             </Link>

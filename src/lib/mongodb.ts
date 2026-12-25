@@ -10,6 +10,7 @@ import { type DifficultyId } from "@/lib/difficulty";
 import { type Board } from "@/lib/game";
 import { type RunResult } from "@/lib/runs";
 
+export const DUPLICATE_KEY_CODE = 11000;
 const RUN_LIFETIME_SECONDS = 24 * 60 * 60;
 
 export interface LeaderboardDocument {
@@ -18,6 +19,8 @@ export interface LeaderboardDocument {
   clickCount: number;
   completionTimeMs: number;
   createdAt: Date;
+  /** Set for wins on a daily board, as YYYY-MM-DD in UTC. */
+  dailyDate?: string;
 }
 
 /** A board issued by the server. Its id becomes the leaderboard record's id. */
@@ -26,8 +29,15 @@ export interface RunDocument {
   difficulty: DifficultyId;
   board: Board;
   issuedAt: Date;
+  dailyDate?: string;
   /** Set once the finished run has been verified. */
   result?: RunResult;
+}
+
+export interface DailyBoardDocument {
+  /** The date and difficulty, such as 2026-12-25:easy. */
+  _id: string;
+  board: Board;
 }
 
 interface GlobalMongoCache {
@@ -99,6 +109,11 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
           },
           name: "difficulty_time_clicks_createdAt",
         },
+        {
+          key: { dailyDate: 1, difficulty: 1, completionTimeMs: 1 },
+          name: "dailyDate_difficulty_time",
+          partialFilterExpression: { dailyDate: { $exists: true } },
+        },
       ])
       .then(() => undefined);
   }
@@ -106,6 +121,14 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
   await cache.indexesReady;
 
   return collection;
+}
+
+export async function getDailyBoardsCollection(): Promise<Collection<DailyBoardDocument>> {
+  if (!dbName) {
+    throw new Error("Missing MONGODB_DB.");
+  }
+
+  return (await getMongoClient()).db(dbName).collection<DailyBoardDocument>("daily_boards");
 }
 
 export async function getRunsCollection(): Promise<Collection<RunDocument>> {

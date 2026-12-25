@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 jest.mock("@/lib/mongodb", () => ({
+  DUPLICATE_KEY_CODE: 11000,
   getLeaderboardCollection: jest.fn(),
   getRunsCollection: jest.fn(),
   isMongoConfigured: jest.fn(),
@@ -96,6 +97,7 @@ describe("/api/leaderboard", () => {
       difficulty: "easy",
       clickCount: { $gte: 1 },
       createdAt: { $gte: CURRENT_SEASON_START },
+      dailyDate: { $exists: false },
     });
     expect(queryChain.sort).toHaveBeenCalledWith({
       completionTimeMs: 1,
@@ -144,6 +146,20 @@ describe("/api/leaderboard", () => {
         completionTimeMs: 55_123,
         createdAt: expect.any(Date),
       });
+    });
+
+    it("keeps daily wins on the daily leaderboard", async () => {
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        dailyDate: "2026-12-25",
+        result: { completionTimeMs: 9000, clickCount: 30 },
+      });
+      await save({ runId: runId.toString(), playerName: "Ada" });
+
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ dailyDate: "2026-12-25" }),
+      );
     });
 
     it("rejects a score without a run", async () => {

@@ -12,6 +12,7 @@ const FILTER_DELAY_MS = 250;
 
 const VIEW_NOTES: Record<LeaderboardView, string> = {
   season: "Faster time ranks higher. Fewer clicks break ties.",
+  daily: "Everyone plays the same board. A new one starts at midnight UTC.",
   archive: "Wins from before Season 2, when moves had a longer animation.",
 };
 

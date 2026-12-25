@@ -54,6 +54,10 @@ Notes:
 
 The current season starts at `CURRENT_SEASON_START` in `src/lib/seasons.ts`. Older wins stay in the database and appear under Archive on `/leaderboard`.
 
+## Daily Board
+
+Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/solvable-board.ts` builds it backwards from a solution, so it can always be cleared. Daily wins have their own leaderboard and do not count toward the season.
+
 ## Verified Runs
 
 - `POST /api/runs` creates the board on the server and stores it in `game_runs`. MongoDB deletes runs after a day.
