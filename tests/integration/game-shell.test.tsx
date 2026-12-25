@@ -59,7 +59,7 @@ describe("GameShell", () => {
 
     expect(screen.getByText("Loading leaderboard...")).toBeInTheDocument();
     expect(await screen.findByText("#1 Ada")).toBeInTheDocument();
-    expect(screen.getByText(/^32\.045 \|/)).toBeInTheDocument();
+    expect(screen.getByText(/^00:32\.045 \|/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show next 5" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Show next 5" }));

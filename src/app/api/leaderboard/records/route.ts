@@ -1,19 +1,18 @@
-import { type WithId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { isDifficultyId } from "@/lib/difficulty";
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
 import {
+  buildRecordsAheadFilter,
   buildRecordsFilter,
-  buildRecordsPipeline,
   LEADERBOARD_RECORDS_PAGE_SIZE,
+  RECORDS_SORT,
   type LeaderboardRecordsPage,
 } from "@/lib/leaderboard-records";
 import {
   getLeaderboardCollection,
   isMongoConfigured,
   mapLeaderboardDocument,
-  type LeaderboardDocument,
 } from "@/lib/mongodb";
 
 export const runtime = "nodejs";
@@ -41,19 +40,30 @@ export async function GET(request: Request) {
 
   try {
     const collection = await getLeaderboardCollection();
+    const filter = buildRecordsFilter(difficulty, query);
     const [documents, total] = await Promise.all([
       collection
-        .aggregate<WithId<LeaderboardDocument> & { rank: number }>(
-          buildRecordsPipeline(difficulty, query, offset),
-        )
+        .find(filter)
+        .sort(RECORDS_SORT)
+        .skip(offset)
+        .limit(LEADERBOARD_RECORDS_PAGE_SIZE)
         .toArray(),
-      collection.countDocuments(buildRecordsFilter(difficulty, query)),
+      collection.countDocuments(filter),
     ]);
+    // Filtered records keep their position on the full leaderboard.
+    const ranks = query
+      ? await Promise.all(
+          documents.map(
+            async (document) =>
+              (await collection.countDocuments(buildRecordsAheadFilter(document))) + 1,
+          ),
+        )
+      : documents.map((_, index) => offset + index + 1);
 
     const page: LeaderboardRecordsPage = {
-      records: documents.map((document) => ({
+      records: documents.map((document, index) => ({
         ...mapLeaderboardDocument(document),
-        rank: document.rank,
+        rank: ranks[index],
       })),
       total,
       nextOffset:
