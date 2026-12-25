@@ -25,13 +25,13 @@ describe("GameShell", () => {
   it("loads leaderboard entries, pages them, and applies a new difficulty", async () => {
     const user = userEvent.setup();
     const recordsByDifficulty: Record<string, LeaderboardEntry[]> = {
-      "very-easy": [
-        buildRecord("1", "Ada", "very-easy", 12, 32_000),
-        buildRecord("2", "Bea", "very-easy", 13, 35_000),
-        buildRecord("3", "Cy", "very-easy", 14, 36_000),
-        buildRecord("4", "Dee", "very-easy", 15, 38_000),
-        buildRecord("5", "Eli", "very-easy", 16, 40_000),
-        buildRecord("6", "Flynn", "very-easy", 17, 42_000),
+      easy: [
+        buildRecord("1", "Ada", "easy", 12, 32_000),
+        buildRecord("2", "Bea", "easy", 13, 35_000),
+        buildRecord("3", "Cy", "easy", 14, 36_000),
+        buildRecord("4", "Dee", "easy", 15, 38_000),
+        buildRecord("5", "Eli", "easy", 16, 40_000),
+        buildRecord("6", "Flynn", "easy", 17, 42_000),
       ],
       hard: [buildRecord("7", "Harper", "hard", 99, 91_000)],
     };
