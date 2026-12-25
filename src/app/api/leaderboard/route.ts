@@ -11,6 +11,8 @@ import {
   mapLeaderboardDocument,
   type LeaderboardDocument,
 } from "@/lib/mongodb";
+import { getPlayerKey } from "@/lib/player";
+import { getSessionPlayer, isNameClaimed } from "@/lib/players";
 import { isLeaderboardView } from "@/lib/seasons";
 import { isDifficultyId } from "@/lib/difficulty";
 
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
 
   const body =
     typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
-  const playerName = sanitizePlayerNameInput(String(body.playerName ?? ""));
+  const guestName = sanitizePlayerNameInput(String(body.playerName ?? ""));
 
   if (typeof body.runId !== "string" || !ObjectId.isValid(body.runId)) {
     return NextResponse.json(
@@ -81,11 +83,24 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!playerName) {
-    return NextResponse.json({ error: "Enter a name up to 10 characters long." }, { status: 400 });
-  }
-
   try {
+    const player = await getSessionPlayer();
+    const playerName = player?.name ?? guestName;
+
+    if (!getPlayerKey(playerName)) {
+      return NextResponse.json(
+        { error: "Enter a name up to 10 characters long." },
+        { status: 400 },
+      );
+    }
+
+    if (!player && (await isNameClaimed(playerName))) {
+      return NextResponse.json(
+        { error: "That name belongs to a player. Sign in, or choose another name." },
+        { status: 409 },
+      );
+    }
+
     const runs = await getRunsCollection();
     const run = await runs.findOne({ _id: new ObjectId(body.runId) });
 
@@ -104,6 +119,7 @@ export async function POST(request: Request) {
       completionTimeMs: run.result.completionTimeMs,
       createdAt: new Date(),
       ...(run.dailyDate && { dailyDate: run.dailyDate }),
+      ...(player && { playerId: player.id }),
       ...(reasons.length > 0 && { review: { status: "pending" as const, reasons } }),
     };
 

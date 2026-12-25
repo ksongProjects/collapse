@@ -13,6 +13,7 @@ import {
 
 import Link from "next/link";
 
+import { AccountPanel } from "@/components/account-panel";
 import { DifficultySelect } from "@/components/difficulty-select";
 import {
   DIFFICULTY_ORDER,
@@ -41,6 +42,7 @@ import {
   sanitizePlayerNameInput,
   type LeaderboardEntry,
 } from "@/lib/leaderboard";
+import { type Player } from "@/lib/player";
 import { finishRun, requestRun, waitUntilVisible } from "@/lib/run-client";
 import {
   MOVE_LOCK_MS,
@@ -168,6 +170,7 @@ export function GameShell() {
   const [leaderboardReloadToken, setLeaderboardReloadToken] = useState(0);
   const [leaderboardPage, setLeaderboardPage] = useState(0);
 
+  const [player, setPlayer] = useState<Player | null>(null);
   const [playerName, setPlayerName] = useState("");
   const [submitPending, setSubmitPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -244,6 +247,24 @@ export function GameShell() {
         resizeFrameRef.current = null;
       }
     };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadPlayer() {
+      try {
+        const response = await fetch("/api/account", { signal: controller.signal });
+        const payload = (await response.json()) as { player?: Player | null };
+        setPlayer(payload.player ?? null);
+      } catch {
+        // Play continues as a guest.
+      }
+    }
+
+    void loadPlayer();
+
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -721,7 +742,7 @@ export function GameShell() {
       return;
     }
 
-    const sanitizedName = sanitizePlayerNameInput(playerName);
+    const sanitizedName = player?.name ?? sanitizePlayerNameInput(playerName);
 
     if (!sanitizedName) {
       setSubmitError("Enter a name up to 10 characters long.");
@@ -821,6 +842,7 @@ export function GameShell() {
             Clear every connected color group, beat the timer, and submit winning runs to the leaderboard.
           </p>
         </div>
+        <AccountPanel player={player} onPlayerChange={setPlayer} />
       </section>
 
       <div className="game-layout">
@@ -888,7 +910,8 @@ export function GameShell() {
                               type="text"
                               maxLength={MAX_PLAYER_NAME_LENGTH}
                               placeholder="Your name"
-                              value={playerName}
+                              value={player?.name ?? playerName}
+                            readOnly={player !== null}
                               onChange={handlePlayerNameChange}
                               disabled={submitPending || hasSubmittedWin}
                             />
@@ -900,7 +923,9 @@ export function GameShell() {
                               {submitPending ? "Saving..." : "Save Win"}
                             </button>
                           </div>
-                          <p className="winner-note">Names are limited to 10 characters.</p>
+                          <p className="winner-note">{player
+                              ? "You are signed in, so this win is saved to your name."
+                              : "Names are limited to 10 characters. Sign in to claim yours."}</p>
                           {submitError ? <p className="form-error">{submitError}</p> : null}
                           {submitSuccess ? <p className="form-success">{submitSuccess}</p> : null}
                         </form>
