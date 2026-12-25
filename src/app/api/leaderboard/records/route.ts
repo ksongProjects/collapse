@@ -14,17 +14,23 @@ import {
   isMongoConfigured,
   mapLeaderboardDocument,
 } from "@/lib/mongodb";
+import { isLeaderboardView } from "@/lib/seasons";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const difficulty = searchParams.get("difficulty");
+  const view = searchParams.get("view") ?? "season";
   const query = sanitizePlayerNameInput(searchParams.get("q") ?? "");
   const offset = Number(searchParams.get("offset") ?? 0);
 
   if (!difficulty || !isDifficultyId(difficulty)) {
     return NextResponse.json({ error: "A valid difficulty is required." }, { status: 400 });
+  }
+
+  if (!isLeaderboardView(view)) {
+    return NextResponse.json({ error: "A valid view is required." }, { status: 400 });
   }
 
   if (!Number.isSafeInteger(offset) || offset < 0) {
@@ -40,7 +46,8 @@ export async function GET(request: Request) {
 
   try {
     const collection = await getLeaderboardCollection();
-    const filter = buildRecordsFilter(difficulty, query);
+    const scope = { difficulty, view };
+    const filter = buildRecordsFilter(scope, query);
     const [documents, total] = await Promise.all([
       collection
         .find(filter)
@@ -55,7 +62,7 @@ export async function GET(request: Request) {
       ? await Promise.all(
           documents.map(
             async (document) =>
-              (await collection.countDocuments(buildRecordsAheadFilter(document))) + 1,
+              (await collection.countDocuments(buildRecordsAheadFilter(scope, document))) + 1,
           ),
         )
       : documents.map((_, index) => offset + index + 1);

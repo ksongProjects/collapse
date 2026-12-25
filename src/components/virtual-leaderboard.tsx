@@ -1,21 +1,32 @@
 "use client";
 
+import { PlayIcon } from "@radix-ui/react-icons";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { type DifficultyId } from "@/lib/difficulty";
 import { formatClickCount, formatPreciseDuration } from "@/lib/leaderboard";
 import { type LeaderboardRecordsPage, type RankedLeaderboardEntry } from "@/lib/leaderboard-records";
+import { type LeaderboardView } from "@/lib/seasons";
 
 /** Must match the height of .leaderboard-row in globals.css. */
-const ROW_HEIGHT = 60;
+const ROW_HEIGHT = 40;
 const OVERSCAN_ROWS = 8;
 const LOAD_AHEAD_ROWS = 20;
 const FALLBACK_VIEWPORT_HEIGHT = 600;
 
+const EMPTY_MESSAGES: Record<LeaderboardView, string> = {
+  season: "No wins saved for this difficulty yet.",
+  daily: "No one has cleared today's board yet.",
+  archive: "No archived wins for this difficulty.",
+};
+
 export function VirtualLeaderboard({
+  view,
   difficulty,
   query,
 }: {
+  view: LeaderboardView;
   difficulty: DifficultyId;
   query: string;
 }) {
@@ -54,7 +65,7 @@ export function VirtualLeaderboard({
     }
 
     const controller = new AbortController();
-    const params = new URLSearchParams({ difficulty, offset: String(nextOffset) });
+    const params = new URLSearchParams({ view, difficulty, offset: String(nextOffset) });
 
     if (query) {
       params.set("q", query);
@@ -94,7 +105,7 @@ export function VirtualLeaderboard({
     void loadPage();
 
     return () => controller.abort();
-  }, [difficulty, nextOffset, query, shouldLoad]);
+  }, [difficulty, nextOffset, query, shouldLoad, view]);
 
   return (
     <>
@@ -121,7 +132,19 @@ export function VirtualLeaderboard({
               <span className="leaderboard-row-rank">#{record.rank}</span>
               <span className="leaderboard-row-name">{record.playerName}</span>
               <span className="leaderboard-row-time">
-                {formatPreciseDuration(record.completionTimeMs)}
+                {record.hasReplay ? (
+                  <Link
+                    className="replay-link"
+                    href={`/replay/${record.id}`}
+                    prefetch={false}
+                    aria-label={`Watch ${record.playerName}, ${formatPreciseDuration(record.completionTimeMs)}`}
+                  >
+                    <PlayIcon aria-hidden />
+                    {formatPreciseDuration(record.completionTimeMs)}
+                  </Link>
+                ) : (
+                  formatPreciseDuration(record.completionTimeMs)
+                )}
               </span>
               <span className="leaderboard-row-clicks">{formatClickCount(record.clickCount)}</span>
               <span className="leaderboard-row-date">
@@ -142,7 +165,7 @@ export function VirtualLeaderboard({
         {!error && nextOffset !== null ? <p className="leaderboard-message">Loading...</p> : null}
         {!error && nextOffset === null && records.length === 0 ? (
           <p className="leaderboard-message">
-            {query ? `No players match "${query}".` : "No wins saved for this difficulty yet."}
+            {query ? `No players match "${query}".` : EMPTY_MESSAGES[view]}
           </p>
         ) : null}
       </div>

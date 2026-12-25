@@ -19,6 +19,7 @@ describe("verifyRun", () => {
     expect(verifyRun(board, moves, 1000)).toEqual({
       ok: true,
       result: { completionTimeMs: 900, clickCount: 2 },
+      moves,
     });
   });
 

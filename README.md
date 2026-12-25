@@ -50,12 +50,38 @@ Notes:
 - The required leaderboard index is created automatically on first request.
 - Scores are derived from the winning completion time and the active board preset, since the game itself is time-based.
 
+## Seasons
+
+The current season starts at `CURRENT_SEASON_START` in `src/lib/seasons.ts`. Older wins stay in the database and appear under Archive on `/leaderboard`.
+
+## Daily Board
+
+Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/solvable-board.ts` builds it backwards from a solution, so it can always be cleared. Daily wins have their own leaderboard and do not count toward the season.
+
 ## Verified Runs
 
 - `POST /api/runs` creates the board on the server and stores it in `game_runs`. MongoDB deletes runs after a day.
 - `POST /api/runs/finish` receives the timed moves when the board is cleared, replays them, and compares the time with the server clock.
 - `POST /api/leaderboard` only saves verified runs, once each.
 - The clock starts when the board appears and stops when the last move is pressed.
+
+## Bot Checks
+
+`src/lib/bot-checks.ts` flags verified runs that are faster or more evenly timed than people play. Flagged wins are saved with `review.status: "pending"` and stay off the leaderboards until they are approved.
+
+## Replays
+
+Each saved win stores its board and moves in `replays`, and can be watched at `/replay/<id>`. Replays of the current daily board stay hidden until the day ends, because they give away how to clear it.
+
+## Personal Bests
+
+After each verified win the game compares the time with the player's best for the same difficulty and season, or the same daily board. Signed-in players are compared with their saved wins. Guests' bests are kept in their browser.
+
+## Player Accounts
+
+- Players can claim a name with a password. Guests can still save wins under unclaimed names.
+- Passwords are hashed with scrypt. There is no email, so players cannot reset a forgotten password.
+- Set `ADMIN_PLAYERS` to a comma-separated list of names that may use `/admin/review`. Create those accounts first, because anyone can claim a free name.
 
 ## Leaderboard Shape
 

@@ -8,6 +8,14 @@ const FINISH_ATTEMPTS = 2;
 export interface IssuedRun {
   runId: string;
   board: Board;
+  dailyDate: string | null;
+}
+
+export interface FinishedRun {
+  /** Why the run was not verified, or null when it was. */
+  error: string | null;
+  /** Null when the comparison is unavailable. */
+  best: { isGuest: boolean; previousBestMs: number | null } | null;
 }
 
 /** Resolves once the tab is visible, so the clock never runs on an unseen board. */
@@ -33,6 +41,7 @@ export function waitUntilVisible(signal: AbortSignal): Promise<void> {
 /** Returns null when the server cannot issue a run. The game is then unranked. */
 export async function requestRun(
   difficulty: DifficultyId,
+  daily: boolean,
   signal: AbortSignal,
 ): Promise<IssuedRun | null> {
   const controller = new AbortController();
@@ -44,13 +53,13 @@ export async function requestRun(
     const response = await fetch("/api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ difficulty }),
+      body: JSON.stringify({ difficulty, daily }),
       signal: controller.signal,
     });
     const payload = (await response.json()) as Partial<IssuedRun>;
 
     return response.ok && typeof payload.runId === "string" && Array.isArray(payload.board)
-      ? { runId: payload.runId, board: payload.board }
+      ? { runId: payload.runId, board: payload.board, dailyDate: payload.dailyDate ?? null }
       : null;
   } catch {
     return null;
@@ -60,8 +69,8 @@ export async function requestRun(
   }
 }
 
-/** Sends the finished run right away. Resolves to an error message, or null. */
-export async function finishRun(runId: string, moves: RunMove[]): Promise<string | null> {
+/** Sends the finished run right away. Never rejects. */
+export async function finishRun(runId: string, moves: RunMove[]): Promise<FinishedRun> {
   for (let attempt = 1; attempt <= FINISH_ATTEMPTS; attempt += 1) {
     try {
       const response = await fetch("/api/runs/finish", {
@@ -71,17 +80,18 @@ export async function finishRun(runId: string, moves: RunMove[]): Promise<string
       });
 
       if (response.ok) {
-        return null;
+        const payload = (await response.json()) as Partial<FinishedRun>;
+        return { error: null, best: payload.best ?? null };
       }
 
       if (response.status < 500) {
         const payload = (await response.json()) as { error?: string };
-        return payload.error ?? "This run could not be verified.";
+        return { error: payload.error ?? "This run could not be verified.", best: null };
       }
     } catch {
       // Network error: try again.
     }
   }
 
-  return "Could not reach the server to verify this run.";
+  return { error: "Could not reach the server to verify this run.", best: null };
 }

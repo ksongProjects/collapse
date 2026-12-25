@@ -1,7 +1,14 @@
 /** @jest-environment node */
 
+jest.mock("@/lib/players", () => ({
+  getSessionPlayer: jest.fn(),
+  isNameClaimed: jest.fn(),
+}));
+
 jest.mock("@/lib/mongodb", () => ({
+  DUPLICATE_KEY_CODE: 11000,
   getLeaderboardCollection: jest.fn(),
+  getReplaysCollection: jest.fn(),
   getRunsCollection: jest.fn(),
   isMongoConfigured: jest.fn(),
   mapLeaderboardDocument: jest.fn((document: {
@@ -26,9 +33,12 @@ import { MongoServerError, ObjectId } from "mongodb";
 import { GET, POST } from "@/app/api/leaderboard/route";
 import {
   getLeaderboardCollection,
+  getReplaysCollection,
   getRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import { getSessionPlayer, isNameClaimed } from "@/lib/players";
+import { CURRENT_SEASON_START } from "@/lib/seasons";
 
 describe("/api/leaderboard", () => {
   const queryChain = {
@@ -94,11 +104,15 @@ describe("/api/leaderboard", () => {
     expect(collection.find).toHaveBeenCalledWith({
       difficulty: "easy",
       clickCount: { $gte: 1 },
+      "review.status": { $nin: ["pending", "rejected"] },
+      createdAt: { $gte: CURRENT_SEASON_START },
+      dailyDate: { $exists: false },
     });
     expect(queryChain.sort).toHaveBeenCalledWith({
       completionTimeMs: 1,
       clickCount: 1,
       createdAt: 1,
+      _id: 1,
     });
   });
 
@@ -115,6 +129,8 @@ describe("/api/leaderboard", () => {
 
     beforeEach(() => {
       (getRunsCollection as jest.Mock).mockResolvedValue({ findOne });
+      (getSessionPlayer as jest.Mock).mockResolvedValue(null);
+      (isNameClaimed as jest.Mock).mockResolvedValue(false);
       findOne.mockResolvedValue({
         _id: runId,
         difficulty: "medium",
@@ -141,6 +157,75 @@ describe("/api/leaderboard", () => {
         completionTimeMs: 55_123,
         createdAt: expect.any(Date),
       });
+    });
+
+    it("stops guests from using a claimed name", async () => {
+      (isNameClaimed as jest.Mock).mockResolvedValue(true);
+
+      expect((await save({ runId: runId.toString(), playerName: "kms" })).status).toBe(409);
+      expect(collection.insertOne).not.toHaveBeenCalled();
+    });
+
+    it("saves a signed-in player's win under their own name", async () => {
+      (getSessionPlayer as jest.Mock).mockResolvedValue({ id: "kms", name: "kms" });
+      await save({ runId: runId.toString(), playerName: "someone" });
+
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ playerName: "kms", playerId: "kms" }),
+      );
+    });
+
+    it("keeps the board and moves for the replay", async () => {
+      const updateOne = jest.fn();
+      (getReplaysCollection as jest.Mock).mockResolvedValue({ updateOne });
+      const board = [[0, 0]];
+      const moves = [{ row: 0, col: 0, time: 900 }];
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        board,
+        moves,
+        result: { completionTimeMs: 900, clickCount: 1 },
+      });
+      await save({ runId: runId.toString(), playerName: "Ada" });
+
+      expect(updateOne).toHaveBeenCalledWith(
+        { _id: runId },
+        { $setOnInsert: { board, moves } },
+        { upsert: true },
+      );
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ hasReplay: true }),
+      );
+    });
+
+    it("holds a flagged run for review", async () => {
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        result: { completionTimeMs: 2000, clickCount: 34 },
+        reviewReasons: ["too-fast"],
+      });
+      const response = await save({ runId: runId.toString(), playerName: "Bot" });
+
+      await expect(response.json()).resolves.toMatchObject({ underReview: true });
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ review: { status: "pending", reasons: ["too-fast"] } }),
+      );
+    });
+
+    it("keeps daily wins on the daily leaderboard", async () => {
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "easy",
+        dailyDate: "2026-12-25",
+        result: { completionTimeMs: 9000, clickCount: 30 },
+      });
+      await save({ runId: runId.toString(), playerName: "Ada" });
+
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ dailyDate: "2026-12-25" }),
+      );
     });
 
     it("rejects a score without a run", async () => {
