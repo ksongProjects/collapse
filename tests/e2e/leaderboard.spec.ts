@@ -37,7 +37,7 @@ test("scrolls through every record while rendering only a few rows", async ({ pa
   const rows = list.getByRole("listitem");
 
   await expect(page.getByText("1,000 wins")).toBeVisible();
-  await expect(rows.first()).toContainText("00:14.007");
+  await expect(rows.first()).toContainText("14.007");
 
   await expect(async () => {
     await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
