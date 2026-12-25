@@ -1,5 +1,7 @@
 "use client";
 
+import { PlayIcon } from "@radix-ui/react-icons";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { type DifficultyId } from "@/lib/difficulty";
@@ -130,7 +132,19 @@ export function VirtualLeaderboard({
               <span className="leaderboard-row-rank">#{record.rank}</span>
               <span className="leaderboard-row-name">{record.playerName}</span>
               <span className="leaderboard-row-time">
-                {formatPreciseDuration(record.completionTimeMs)}
+                {record.hasReplay ? (
+                  <Link
+                    className="replay-link"
+                    href={`/replay/${record.id}`}
+                    prefetch={false}
+                    aria-label={`Watch ${record.playerName}, ${formatPreciseDuration(record.completionTimeMs)}`}
+                  >
+                    <PlayIcon aria-hidden />
+                    {formatPreciseDuration(record.completionTimeMs)}
+                  </Link>
+                ) : (
+                  formatPreciseDuration(record.completionTimeMs)
+                )}
               </span>
               <span className="leaderboard-row-clicks">{formatClickCount(record.clickCount)}</span>
               <span className="leaderboard-row-date">

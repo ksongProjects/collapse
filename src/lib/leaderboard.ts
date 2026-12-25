@@ -9,6 +9,8 @@ export interface LeaderboardEntry {
   clickCount: number;
   completionTimeMs: number;
   createdAt: string;
+  /** Whether the replay can be watched now. */
+  hasReplay?: boolean;
 }
 
 export function sanitizePlayerNameInput(value: string): string {

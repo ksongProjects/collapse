@@ -90,7 +90,7 @@ describe("/api/runs", () => {
       expect(response.status).toBe(200);
       expect(collection.updateOne).toHaveBeenCalledWith(
         { _id, result: { $exists: false } },
-        { $set: { result: { completionTimeMs: 1000, clickCount: 1 }, reviewReasons: [] } },
+        { $set: { result: { completionTimeMs: 1000, clickCount: 1 }, moves, reviewReasons: [] } },
       );
     });
 

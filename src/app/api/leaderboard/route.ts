@@ -6,6 +6,7 @@ import { buildRecordsFilter, RECORDS_SORT } from "@/lib/leaderboard-records";
 import {
   DUPLICATE_KEY_CODE,
   getLeaderboardCollection,
+  getReplaysCollection,
   getRunsCollection,
   isMongoConfigured,
   mapLeaderboardDocument,
@@ -120,8 +121,20 @@ export async function POST(request: Request) {
       createdAt: new Date(),
       ...(run.dailyDate && { dailyDate: run.dailyDate }),
       ...(player && { playerId: player.id }),
+      ...(run.moves && { hasReplay: true }),
       ...(reasons.length > 0 && { review: { status: "pending" as const, reasons } }),
     };
+
+    if (run.moves) {
+      // Saved first, so that a listed replay always exists.
+      await (
+        await getReplaysCollection()
+      ).updateOne(
+        { _id: run._id },
+        { $setOnInsert: { board: run.board, moves: run.moves } },
+        { upsert: true },
+      );
+    }
 
     await collection.insertOne(document);
 
