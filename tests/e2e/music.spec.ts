@@ -1,63 +1,87 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("plays, switches, mutes and remembers the music", async ({ page }) => {
+async function openGame(page: Page) {
   await page.route("**/api/**", (route) =>
     route.fulfill({ json: { records: [], total: 0, nextOffset: null, player: null } }),
   );
-  const requested: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/music/")) {
-      requested.push(new URL(request.url()).pathname);
-    }
+  // Block sound until the first interaction, like browsers do for visitors.
+  await page.addInitScript(() => {
+    // Playwright's own calls count as user activation, so real clicks are tracked here.
+    let hasInteracted = false;
+    window.addEventListener("pointerup", () => (hasInteracted = true), true);
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      return hasInteracted
+        ? play.call(this)
+        : Promise.reject(new DOMException("Blocked", "NotAllowedError"));
+    };
   });
   await page.goto("/");
+  await expect(page.getByText("In Play")).toBeVisible();
+}
 
-  const audio = page.locator("audio");
-  const state = () =>
-    audio.evaluate((element: HTMLAudioElement) => ({
-      src: element.getAttribute("src"),
-      isMoving: !element.paused && element.currentTime > 0,
-      isMuted: element.muted,
-      loop: element.loop,
-    }));
-  await expect(page.getByText("Cozy Puzzle In-Game 1").first()).toBeVisible();
-  expect(requested).toEqual([]);
+function getState(page: Page) {
+  return page.locator("audio").evaluate((audio: HTMLAudioElement) => ({
+    src: audio.getAttribute("src"),
+    isMoving: !audio.paused && audio.currentTime > 0,
+  }));
+}
 
-  await page.getByRole("button", { name: "Play music" }).click();
-  await expect.poll(state).toEqual({
-    src: "/music/cozy-puzzle-1.mp3",
-    isMoving: true,
-    isMuted: false,
-    loop: true,
-  });
+test("starts on the first interaction, loops and switches tracks", async ({ page }) => {
+  await openGame(page);
+  expect(await getState(page)).toMatchObject({ isMoving: false });
+
+  await page.getByLabel("Puzzle board").click();
+  await expect
+    .poll(() => getState(page))
+    .toEqual({ src: "/music/cozy-puzzle-1.mp3", isMoving: true });
 
   // It starts over at the end instead of stopping.
+  const audio = page.locator("audio");
   await audio.evaluate((element: HTMLAudioElement) => {
     element.currentTime = element.duration - 0.3;
   });
   await expect
     .poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime))
     .toBeLessThan(5);
-  await expect.poll(state).toMatchObject({ isMoving: true });
+  await expect.poll(() => getState(page)).toMatchObject({ isMoving: true });
 
-  await page.getByRole("button", { name: "Track list" }).click();
-  await page.getByRole("button", { name: /Space Ranger/ }).click();
-  await expect.poll(state).toMatchObject({ src: "/music/space-ranger.mp3", isMoving: true });
+  await page.getByRole("combobox", { name: "Track" }).click();
+  await page.getByRole("option", { name: /Space Ranger/ }).click();
+  await expect
+    .poll(() => getState(page))
+    .toMatchObject({ src: "/music/space-ranger.mp3", isMoving: true });
 
-  await page.getByRole("button", { name: "Mute music" }).click();
-  await expect.poll(state).toMatchObject({ isMuted: true, isMoving: true });
-  await page.getByLabel("Music volume").fill("70");
-  await expect.poll(state).toMatchObject({ isMuted: false });
+  const volumes: number[] = [];
+
+  for (const level of ["medium", "high", "low"]) {
+    const button = page.getByRole("button", { name: `Music volume: ${level}` });
+    await expect(button).toBeVisible();
+    volumes.push(await audio.evaluate((element: HTMLAudioElement) => element.volume));
+    await button.click();
+  }
+
+  const [medium, high, low] = volumes;
+  expect(low).toBeLessThan(medium);
+  expect(medium).toBeLessThan(high);
 
   await page.getByRole("link", { name: "View full leaderboard" }).click();
   await expect(page).toHaveURL(/leaderboard/);
-  expect((await state()).isMoving).toBe(true);
+  expect(await getState(page)).toMatchObject({ isMoving: true });
+});
 
+test("the play button works as the first interaction, and a pause is remembered", async ({
+  page,
+}) => {
+  await openGame(page);
+  await page.getByRole("button", { name: "Play music" }).click();
+  await expect.poll(() => getState(page)).toMatchObject({ isMoving: true });
   await page.getByRole("button", { name: "Pause music" }).click();
-  await expect.poll(state).toMatchObject({ isMoving: false });
+  await expect.poll(() => getState(page)).toMatchObject({ isMoving: false });
 
   await page.reload();
-  await expect(page.getByLabel("Music volume")).toHaveValue("70");
-  await expect(page.locator(".music-title")).toContainText("Space Ranger");
-  expect((await state()).isMoving).toBe(false);
+  await expect(page.getByText("In Play")).toBeVisible();
+  await page.getByLabel("Puzzle board").click();
+  await page.waitForTimeout(300);
+  expect(await getState(page)).toMatchObject({ isMoving: false });
 });

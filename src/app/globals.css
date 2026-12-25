@@ -140,78 +140,57 @@ h3 {
   box-shadow: var(--shadow);
 }
 
-.music-shell {
-  padding-top: var(--layout-gutter);
-}
-
 .music-player {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 8px 12px;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: -14px;
+  padding-top: 10px;
 }
 
 .button.music-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
 }
 
-.music-title {
-  display: grid;
-  flex: 1;
+.ui-select-trigger.music-select {
+  width: auto;
   min-width: 0;
-  line-height: 1.25;
-}
-
-.music-title > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  height: 32px;
+  padding: 0 2rem 0 0.7rem;
+  font-size: 0.85rem;
   white-space: nowrap;
 }
 
-.music-title span,
-.music-track span {
-  color: var(--page-soft);
+.music-select > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-select .ui-select-icon {
+  right: 0.6rem;
+}
+
+.ui-select-item.music-option {
+  justify-content: start;
+  min-height: 40px;
+  padding: 0.4rem 2.4rem 0.4rem 0.8rem;
   font-size: 0.85rem;
+}
+
+.music-option span span {
+  margin-left: 4px;
+  color: var(--page-soft);
   font-weight: 400;
 }
 
-.music-volume {
-  width: 110px;
-  accent-color: var(--accent);
-}
-
-.music-tracks {
-  display: grid;
-  flex-basis: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 6px;
-  list-style: none;
-}
-
-.music-tracks[hidden] {
-  display: none;
-}
-
-.button.music-track {
-  display: grid;
-  justify-content: start;
-  justify-items: start;
-  width: 100%;
-  padding: 8px 12px;
-  text-align: left;
-}
-
-.music-track[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent-strong);
+.music-error {
+  color: var(--danger);
+  font-size: 0.85rem;
 }
 
 .hero-panel {
@@ -1052,14 +1031,6 @@ h3 {
 
   .status-cluster .board-timer {
     letter-spacing: 0.02em;
-  }
-
-  .music-title strong {
-    font-size: 0.9rem;
-  }
-
-  .music-volume {
-    flex-basis: 100%;
   }
 
   .site-footer-panel {
