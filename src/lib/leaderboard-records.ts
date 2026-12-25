@@ -1,5 +1,8 @@
+import { type WithId } from "mongodb";
+
 import { type DifficultyId } from "@/lib/difficulty";
 import { type LeaderboardEntry } from "@/lib/leaderboard";
+import { type LeaderboardDocument } from "@/lib/mongodb";
 
 export const LEADERBOARD_RECORDS_PAGE_SIZE = 50;
 
@@ -26,22 +29,24 @@ export function buildRecordsFilter(difficulty: DifficultyId, query: string) {
   return { difficulty, clickCount: { $gte: 1 }, ...buildNameMatch(query) };
 }
 
-/**
- * Ranks are assigned before the name filter, so a filtered record keeps its
- * position on the full leaderboard. `_id` makes the order stable across pages.
- */
-export function buildRecordsPipeline(difficulty: DifficultyId, query: string, offset: number) {
-  return [
-    { $match: buildRecordsFilter(difficulty, "") },
-    {
-      $setWindowFields: {
-        sortBy: { completionTimeMs: 1, clickCount: 1, createdAt: 1, _id: 1 },
-        output: { rank: { $documentNumber: {} } },
-      },
-    },
-    { $match: buildNameMatch(query) },
-    { $sort: { rank: 1 } },
-    { $skip: offset },
-    { $limit: LEADERBOARD_RECORDS_PAGE_SIZE },
-  ];
+/** `_id` makes the order stable across pages. */
+export const RECORDS_SORT = { completionTimeMs: 1, clickCount: 1, createdAt: 1, _id: 1 } as const;
+
+/** Matches every record that places ahead of the given one under RECORDS_SORT. */
+export function buildRecordsAheadFilter({
+  _id,
+  difficulty,
+  completionTimeMs,
+  clickCount,
+  createdAt,
+}: WithId<LeaderboardDocument>) {
+  return {
+    ...buildRecordsFilter(difficulty, ""),
+    $or: [
+      { completionTimeMs: { $lt: completionTimeMs } },
+      { completionTimeMs, clickCount: { $gte: 1, $lt: clickCount } },
+      { completionTimeMs, clickCount, createdAt: { $lt: createdAt } },
+      { completionTimeMs, clickCount, createdAt, _id: { $lt: _id } },
+    ],
+  };
 }
