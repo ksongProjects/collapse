@@ -23,6 +23,16 @@ export function formatDuration(durationMs: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+export function formatPreciseDuration(durationMs: number): string {
+  const milliseconds = String(Math.floor(durationMs % 1000)).padStart(3, "0");
+
+  if (durationMs < 60_000) {
+    return `${Math.floor(durationMs / 1000)}.${milliseconds}`;
+  }
+
+  return `${formatDuration(durationMs)}.${milliseconds}`;
+}
+
 export function formatClickCount(clickCount: number): string {
   return `${clickCount} click${clickCount === 1 ? "" : "s"}`;
 }

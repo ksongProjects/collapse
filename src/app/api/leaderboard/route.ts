@@ -1,14 +1,7 @@
-import { type WithId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
-import {
-  buildLeaderboardPipeline,
-  getLeaderboardCollection,
-  isMongoConfigured,
-  mapLeaderboardDocument,
-  type LeaderboardDocument,
-} from "@/lib/mongodb";
+import { getLeaderboardCollection, isMongoConfigured, mapLeaderboardDocument } from "@/lib/mongodb";
 import { isDifficultyId } from "@/lib/difficulty";
 
 export const runtime = "nodejs";
@@ -31,7 +24,12 @@ export async function GET(request: Request) {
   try {
     const collection = await getLeaderboardCollection();
     const records = await collection
-      .aggregate<WithId<LeaderboardDocument>>(buildLeaderboardPipeline(difficulty))
+      .find({
+        difficulty,
+        clickCount: { $gte: 1 },
+      })
+      .sort({ completionTimeMs: 1, clickCount: 1, createdAt: 1 })
+      .limit(10)
       .toArray();
 
     return NextResponse.json({

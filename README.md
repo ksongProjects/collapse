@@ -8,6 +8,7 @@ Next.js 16 rebuild of the Chromatic Collapse puzzle game with MongoDB Atlas-back
 - Win-only name submission flow with a 10-character max
 - Per-difficulty leaderboards backed by MongoDB Atlas
 - Top 10 leaderboard section in the right sidebar
+- Full leaderboard page at `/leaderboard` with difficulty tabs, a player name filter, and infinite scrolling
 - Server route at `/api/leaderboard` for loading and saving scores
 
 ## Setup

@@ -10,6 +10,8 @@ import {
   type MouseEvent,
 } from "react";
 
+import Link from "next/link";
+
 import { DifficultySelect } from "@/components/difficulty-select";
 import {
   DIFFICULTY_ORDER,
@@ -31,6 +33,7 @@ import {
 import {
   formatClickCount,
   formatDuration,
+  formatPreciseDuration,
   MAX_PLAYER_NAME_LENGTH,
   sanitizePlayerNameInput,
   type LeaderboardEntry,
@@ -814,7 +817,7 @@ export function GameShell() {
                             #{leaderboardStartRank + index + 1} {entry.playerName}
                           </p>
                           <p className="leaderboard-meta">
-                            {formatDuration(entry.completionTimeMs)} |{" "}
+                            {formatPreciseDuration(entry.completionTimeMs)} |{" "}
                             {new Date(entry.createdAt).toLocaleDateString()}
                           </p>
                         </div>
@@ -835,6 +838,13 @@ export function GameShell() {
                 </>
               ) : null}
             </div>
+
+            <Link
+              className="button leaderboard-link leaderboard-page-button"
+              href={`/leaderboard?difficulty=${difficulty}`}
+            >
+              View full leaderboard
+            </Link>
           </section>
         </aside>
       </div>
