@@ -6,10 +6,16 @@ export interface MusicTrack {
   gain: number;
 }
 
+export type MusicVolume = "low" | "medium" | "high";
+
+/** From quiet to loud. */
+export const MUSIC_VOLUMES: Record<MusicVolume, number> = { low: 0.2, medium: 0.5, high: 1 };
+
 export interface MusicSettings {
   trackId: string;
-  volume: number;
-  isMuted: boolean;
+  volume: MusicVolume;
+  /** Whether the player paused the music. It then stays off on the next visit. */
+  isPaused: boolean;
 }
 
 /** All tracks are CC0. Their sources are listed in the README. */
@@ -23,8 +29,8 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
 
 export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
   trackId: MUSIC_TRACKS[0].id,
-  volume: 0.6,
-  isMuted: false,
+  volume: "medium",
+  isPaused: false,
 };
 
 const STORAGE_KEY = "collapse-music";
@@ -33,19 +39,25 @@ let current: MusicSettings | null = null;
 
 export function parseMusicSettings(stored: string | null): MusicSettings {
   try {
-    const { trackId, volume, isMuted } = JSON.parse(stored ?? "{}") as Partial<MusicSettings>;
+    const { trackId, volume, isPaused } = JSON.parse(stored ?? "{}") as Partial<MusicSettings>;
 
     return {
       trackId: MUSIC_TRACKS.find((track) => track.id === trackId)?.id ?? MUSIC_TRACKS[0].id,
       volume:
-        typeof volume === "number" && volume >= 0 && volume <= 1
+        typeof volume === "string" && Object.hasOwn(MUSIC_VOLUMES, volume)
           ? volume
           : DEFAULT_MUSIC_SETTINGS.volume,
-      isMuted: isMuted === true,
+      isPaused: isPaused === true,
     };
   } catch {
     return DEFAULT_MUSIC_SETTINGS;
   }
+}
+
+export function getNextMusicVolume(volume: MusicVolume): MusicVolume {
+  const levels = Object.keys(MUSIC_VOLUMES) as MusicVolume[];
+
+  return levels[(levels.indexOf(volume) + 1) % levels.length];
 }
 
 export function getMusicSettings(): MusicSettings {
