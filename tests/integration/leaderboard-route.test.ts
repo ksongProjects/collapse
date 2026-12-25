@@ -2,6 +2,7 @@
 
 jest.mock("@/lib/mongodb", () => ({
   getLeaderboardCollection: jest.fn(),
+  getRunsCollection: jest.fn(),
   isMongoConfigured: jest.fn(),
   mapLeaderboardDocument: jest.fn((document: {
     _id: { toString(): string };
@@ -20,9 +21,12 @@ jest.mock("@/lib/mongodb", () => ({
   })),
 }));
 
+import { MongoServerError, ObjectId } from "mongodb";
+
 import { GET, POST } from "@/app/api/leaderboard/route";
 import {
   getLeaderboardCollection,
+  getRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
 
@@ -98,44 +102,73 @@ describe("/api/leaderboard", () => {
     });
   });
 
-  it("stores a sanitized winning run", async () => {
-    collection.insertOne.mockResolvedValue({
-      insertedId: {
-        toString: () => "entry-2",
-      },
+  describe("saving a win", () => {
+    const runId = new ObjectId();
+    const findOne = jest.fn();
+    const save = (body: object) =>
+      POST(
+        new Request("http://localhost/api/leaderboard", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      );
+
+    beforeEach(() => {
+      (getRunsCollection as jest.Mock).mockResolvedValue({ findOne });
+      findOne.mockResolvedValue({
+        _id: runId,
+        difficulty: "medium",
+        result: { completionTimeMs: 55_123, clickCount: 23 },
+      });
+      collection.insertOne.mockResolvedValue({});
     });
 
-    const response = await POST(
-      new Request("http://localhost/api/leaderboard", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          difficulty: "medium",
-          playerName: "  Ada   Lovelace  ",
-          clickCount: 23,
-          completionTimeMs: 55_000,
-        }),
-      }),
-    );
+    it("stores the verified result and ignores a score sent by the client", async () => {
+      const response = await save({
+        runId: runId.toString(),
+        playerName: "  Ada   Lovelace  ",
+        difficulty: "easy",
+        clickCount: 1,
+        completionTimeMs: 1,
+      });
 
-    expect(response.status).toBe(201);
-    expect(collection.insertOne).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect(response.status).toBe(201);
+      expect(collection.insertOne).toHaveBeenCalledWith({
+        _id: runId,
         playerName: "Ada Lovela",
         difficulty: "medium",
         clickCount: 23,
-        completionTimeMs: 55_000,
+        completionTimeMs: 55_123,
         createdAt: expect.any(Date),
-      }),
+      });
+    });
+
+    it("rejects a score without a run", async () => {
+      const response = await save({
+        playerName: "Ada",
+        difficulty: "easy",
+        clickCount: 1,
+        completionTimeMs: 1,
+      });
+
+      expect(response.status).toBe(400);
+      expect(collection.insertOne).not.toHaveBeenCalled();
+    });
+
+    it.each([null, { _id: runId, difficulty: "medium" }])(
+      "rejects a missing or unverified run",
+      async (run) => {
+        findOne.mockResolvedValue(run);
+
+        expect((await save({ runId: runId.toString(), playerName: "Ada" })).status).toBe(422);
+        expect(collection.insertOne).not.toHaveBeenCalled();
+      },
     );
-    await expect(response.json()).resolves.toEqual({
-      record: expect.objectContaining({
-        id: "entry-2",
-        playerName: "Ada Lovela",
-        difficulty: "medium",
-      }),
+
+    it("saves each run only once", async () => {
+      collection.insertOne.mockRejectedValue(new MongoServerError({ code: 11000 }));
+
+      expect((await save({ runId: runId.toString(), playerName: "Ada" })).status).toBe(409);
     });
   });
 });

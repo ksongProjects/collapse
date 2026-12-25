@@ -1,10 +1,18 @@
+import { MongoServerError, ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { sanitizePlayerNameInput } from "@/lib/leaderboard";
-import { getLeaderboardCollection, isMongoConfigured, mapLeaderboardDocument } from "@/lib/mongodb";
+import {
+  getLeaderboardCollection,
+  getRunsCollection,
+  isMongoConfigured,
+  mapLeaderboardDocument,
+} from "@/lib/mongodb";
 import { isDifficultyId } from "@/lib/difficulty";
 
 export const runtime = "nodejs";
+
+const DUPLICATE_KEY_CODE = 11000;
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -60,54 +68,46 @@ export async function POST(request: Request) {
 
   const body =
     typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
-  const difficulty = body.difficulty;
-  const rawPlayerName = body.playerName ?? "";
-  const rawClickCount = body.clickCount ?? 0;
-  const rawCompletionTimeMs = body.completionTimeMs ?? 0;
+  const playerName = sanitizePlayerNameInput(String(body.playerName ?? ""));
 
-  if (typeof difficulty !== "string" || !isDifficultyId(difficulty)) {
-    return NextResponse.json({ error: "A valid difficulty is required." }, { status: 400 });
+  if (typeof body.runId !== "string" || !ObjectId.isValid(body.runId)) {
+    return NextResponse.json(
+      { error: "This win cannot be saved. Refresh the page and play again." },
+      { status: 400 },
+    );
   }
-
-  const playerName = sanitizePlayerNameInput(String(rawPlayerName ?? ""));
 
   if (!playerName) {
     return NextResponse.json({ error: "Enter a name up to 10 characters long." }, { status: 400 });
   }
 
-  const completionTimeMs = Number(rawCompletionTimeMs);
-  const clickCount = Number(rawClickCount);
-
-  if (!Number.isInteger(completionTimeMs) || completionTimeMs <= 0) {
-    return NextResponse.json({ error: "A valid completion time is required." }, { status: 400 });
-  }
-
-  if (!Number.isInteger(clickCount) || clickCount <= 0) {
-    return NextResponse.json({ error: "A valid click count is required." }, { status: 400 });
-  }
-
   try {
+    const runs = await getRunsCollection();
+    const run = await runs.findOne({ _id: new ObjectId(body.runId) });
+
+    if (!run?.result) {
+      return NextResponse.json({ error: "This run has not been verified." }, { status: 422 });
+    }
+
     const collection = await getLeaderboardCollection();
     const document = {
+      // Reusing the run's id means each run can only be saved once.
+      _id: run._id,
       playerName,
-      difficulty,
-      clickCount,
-      completionTimeMs,
+      difficulty: run.difficulty,
+      clickCount: run.result.clickCount,
+      completionTimeMs: run.result.completionTimeMs,
       createdAt: new Date(),
     };
 
-    const result = await collection.insertOne(document);
+    await collection.insertOne(document);
 
-    return NextResponse.json(
-      {
-        record: mapLeaderboardDocument({
-          _id: result.insertedId,
-          ...document,
-        }),
-      },
-      { status: 201 },
-    );
+    return NextResponse.json({ record: mapLeaderboardDocument(document) }, { status: 201 });
   } catch (error) {
+    if (error instanceof MongoServerError && error.code === DUPLICATE_KEY_CODE) {
+      return NextResponse.json({ error: "This win is already saved." }, { status: 409 });
+    }
+
     console.error("Failed to save leaderboard record.", error);
 
     return NextResponse.json({ error: "Could not save the leaderboard record." }, { status: 500 });

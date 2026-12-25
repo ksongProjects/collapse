@@ -50,6 +50,13 @@ Notes:
 - The required leaderboard index is created automatically on first request.
 - Scores are derived from the winning completion time and the active board preset, since the game itself is time-based.
 
+## Verified Runs
+
+- `POST /api/runs` creates the board on the server and stores it in `game_runs`. MongoDB deletes runs after a day.
+- `POST /api/runs/finish` receives the timed moves when the board is cleared, replays them, and compares the time with the server clock.
+- `POST /api/leaderboard` only saves verified runs, once each.
+- The clock starts when the board appears and stops when the last move is pressed.
+
 ## Leaderboard Shape
 
 Each saved record includes:

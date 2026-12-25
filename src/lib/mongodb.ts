@@ -1,6 +1,16 @@
-import { MongoClient, ServerApiVersion, type Collection, type WithId } from "mongodb";
+import {
+  MongoClient,
+  ServerApiVersion,
+  type Collection,
+  type ObjectId,
+  type WithId,
+} from "mongodb";
 
 import { type DifficultyId } from "@/lib/difficulty";
+import { type Board } from "@/lib/game";
+import { type RunResult } from "@/lib/runs";
+
+const RUN_LIFETIME_SECONDS = 24 * 60 * 60;
 
 export interface LeaderboardDocument {
   playerName: string;
@@ -10,10 +20,21 @@ export interface LeaderboardDocument {
   createdAt: Date;
 }
 
+/** A board issued by the server. Its id becomes the leaderboard record's id. */
+export interface RunDocument {
+  _id: ObjectId;
+  difficulty: DifficultyId;
+  board: Board;
+  issuedAt: Date;
+  /** Set once the finished run has been verified. */
+  result?: RunResult;
+}
+
 interface GlobalMongoCache {
   client: MongoClient | null;
   promise: Promise<MongoClient> | null;
   indexesReady: Promise<void> | null;
+  runIndexesReady?: Promise<void>;
 }
 
 declare global {
@@ -83,6 +104,26 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
   }
 
   await cache.indexesReady;
+
+  return collection;
+}
+
+export async function getRunsCollection(): Promise<Collection<RunDocument>> {
+  if (!dbName) {
+    throw new Error("Missing MONGODB_DB.");
+  }
+
+  const client = await getMongoClient();
+  const collection = client.db(dbName).collection<RunDocument>("game_runs");
+
+  // Runs are temporary: MongoDB removes them a day after they were issued.
+  cache.runIndexesReady ??= collection
+    .createIndexes([
+      { key: { issuedAt: 1 }, name: "issuedAt_ttl", expireAfterSeconds: RUN_LIFETIME_SECONDS },
+    ])
+    .then(() => undefined);
+
+  await cache.runIndexesReady;
 
   return collection;
 }

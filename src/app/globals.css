@@ -331,6 +331,10 @@ h3 {
   letter-spacing: clamp(0.02em, 0.04vw + 0.01em, 0.06em);
 }
 
+.unranked-note {
+  margin-bottom: 12px;
+}
+
 .board-scroll {
   overflow: auto;
   padding: 14px;
@@ -358,7 +362,8 @@ h3 {
 .board-canvas {
   display: block;
   margin: 0 auto;
-  touch-action: auto;
+  /* Fast taps must not trigger double-tap zoom. */
+  touch-action: manipulation;
   cursor: pointer;
   background: #020617;
   image-rendering: pixelated;
