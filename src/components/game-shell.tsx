@@ -8,6 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type MouseEvent,
+  type PointerEvent,
 } from "react";
 
 import Link from "next/link";
@@ -22,7 +23,9 @@ import {
   type DifficultyId,
 } from "@/lib/difficulty";
 import {
+  analyzeBoard,
   createBoardData,
+  getPalette,
   getStatus,
   playGroup,
   type Board,
@@ -38,11 +41,16 @@ import {
   sanitizePlayerNameInput,
   type LeaderboardEntry,
 } from "@/lib/leaderboard";
+import { finishRun, requestRun, waitUntilVisible } from "@/lib/run-client";
+import {
+  MOVE_LOCK_MS,
+  MOVEMENT_ANIMATION_MS,
+  REMOVAL_ANIMATION_MS,
+  type RunMove,
+} from "@/lib/runs";
 
 const DEFAULT_DIFFICULTY: DifficultyId = "easy";
 const DEFAULT_PRESET = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
-const REMOVAL_ANIMATION_MS = 100;
-const MOVEMENT_ANIMATION_MS = 200;
 const LEADERBOARD_PAGE_SIZE = 5;
 const BOARD_MAX_VIEWPORT_RATIO = 0.75;
 
@@ -67,6 +75,32 @@ interface BoardAnimation {
   }>;
   startedAt: number;
   nextStatus: GameStatus;
+}
+
+interface ActiveRun {
+  /** Null when the server could not issue the board, so the run is unranked. */
+  id: string | null;
+  board: Board;
+  moves: RunMove[];
+  /** Null until the board has been shown. */
+  startedAt: number | null;
+  isOver: boolean;
+  /** Resolves to an error message, or null once the server has verified the win. */
+  verification: Promise<string | null> | null;
+}
+
+interface Press {
+  clientX: number;
+  clientY: number;
+  time: number;
+  handled: boolean;
+}
+
+/** When the input happened, rather than when the browser got around to handling it. */
+function getEventTime(event: { timeStamp: number }): number {
+  const now = performance.now();
+
+  return event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now;
 }
 
 function createEmptyBoard(size: BoardSize): Board {
@@ -111,7 +145,8 @@ export function GameShell() {
   const resizeFrameRef = useRef<number | null>(null);
   const animationRef = useRef<BoardAnimation | null>(null);
   const drawBoardRef = useRef<(() => void) | null>(null);
-  const runStartedAtRef = useRef(0);
+  const runRef = useRef<ActiveRun | null>(null);
+  const pressRef = useRef<Press | null>(null);
   const nameInputId = useId();
 
   const [difficulty, setDifficulty] = useState<DifficultyId>(DEFAULT_DIFFICULTY);
@@ -120,6 +155,8 @@ export function GameShell() {
   const [board, setBoard] = useState<Board>(createEmptyBoard(DEFAULT_PRESET.size));
   const [palette, setPalette] = useState<readonly PaletteColor[]>([]);
   const [status, setStatus] = useState<GameStatus>("playing");
+  const [boardReady, setBoardReady] = useState(false);
+  const [isRanked, setIsRanked] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clickCount, setClickCount] = useState(0);
 
@@ -138,8 +175,7 @@ export function GameShell() {
   const activePreset = DIFFICULTY_PRESETS[difficulty];
 
   useEffect(() => {
-    const boardData = createBoardData(activePreset.size, activePreset.colorCount);
-    const nextStatus = getStatus(boardData.metrics).status;
+    const controller = new AbortController();
 
     if (animationFrameRef.current !== null) {
       window.cancelAnimationFrame(animationFrameRef.current);
@@ -148,9 +184,14 @@ export function GameShell() {
 
     animationRef.current = null;
 
-    setBoard(boardData.board);
-    setPalette(boardData.palette);
-    setStatus(nextStatus);
+    runRef.current = null;
+    pressRef.current = null;
+
+    setBoard(createEmptyBoard(activePreset.size));
+    setPalette(getPalette(activePreset.colorCount));
+    setStatus("playing");
+    setBoardReady(false);
+    setIsRanked(true);
     setElapsedMs(0);
     setClickCount(0);
     setPlayerName("");
@@ -158,27 +199,36 @@ export function GameShell() {
     setSubmitSuccess(null);
     setHasSubmittedWin(false);
 
-    if (timerHandleRef.current !== null) {
-      window.clearInterval(timerHandleRef.current);
-      timerHandleRef.current = null;
-    }
+    async function loadRun() {
+      await waitUntilVisible(controller.signal);
+      const issuedRun = await requestRun(difficulty, controller.signal);
 
-    if (nextStatus === "playing") {
-      const startedAt = performance.now();
-      runStartedAtRef.current = startedAt;
-
-      timerHandleRef.current = window.setInterval(() => {
-        setElapsedMs(Math.floor(performance.now() - startedAt));
-      }, 250);
-    }
-
-    return () => {
-      if (timerHandleRef.current !== null) {
-        window.clearInterval(timerHandleRef.current);
-        timerHandleRef.current = null;
+      if (controller.signal.aborted) {
+        return;
       }
-    };
-  }, [activePreset.colorCount, activePreset.size, boardSeed]);
+
+      const nextBoard =
+        issuedRun?.board ?? createBoardData(activePreset.size, activePreset.colorCount).board;
+      const nextStatus = getStatus(analyzeBoard(nextBoard)).status;
+
+      runRef.current = {
+        id: issuedRun?.runId ?? null,
+        board: nextBoard,
+        moves: [],
+        startedAt: null,
+        isOver: nextStatus !== "playing",
+        verification: null,
+      };
+      setBoard(nextBoard);
+      setStatus(nextStatus);
+      setIsRanked(issuedRun !== null);
+      setBoardReady(true);
+    }
+
+    void loadRun();
+
+    return () => controller.abort();
+  }, [activePreset.colorCount, activePreset.size, boardSeed, difficulty]);
 
   useEffect(() => {
     return () => {
@@ -463,17 +513,42 @@ export function GameShell() {
     };
   }, [activePreset.size.columns, activePreset.size.rows, board, palette]);
 
-  function stopTimerAndFreeze(): number {
-    const finalElapsed = Math.max(0, Math.floor(performance.now() - runStartedAtRef.current));
+  // Declared after the drawing effect: the first frame draws the board, and the
+  // clock starts on the next one, once the player can see it.
+  useEffect(() => {
+    const run = runRef.current;
 
+    if (!boardReady || !run || run.isOver) {
+      return;
+    }
+
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => {
+        const startedAt = performance.now();
+        run.startedAt = startedAt;
+        timerHandleRef.current = window.setInterval(() => {
+          setElapsedMs(Math.floor(performance.now() - startedAt));
+        }, 250);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+
+      if (timerHandleRef.current !== null) {
+        window.clearInterval(timerHandleRef.current);
+        timerHandleRef.current = null;
+      }
+    };
+  }, [boardReady]);
+
+  function stopTimerAt(finalElapsedMs: number) {
     if (timerHandleRef.current !== null) {
       window.clearInterval(timerHandleRef.current);
       timerHandleRef.current = null;
     }
 
-    setElapsedMs(finalElapsed);
-
-    return finalElapsed;
+    setElapsedMs(finalElapsedMs);
   }
 
   function startBoardAnimation(nextAnimation: BoardAnimation) {
@@ -524,19 +599,64 @@ export function GameShell() {
     setBoardSeed((current) => current + 1);
   }
 
-  function handleBoardClick(event: MouseEvent<HTMLCanvasElement>) {
-    if (status !== "playing" || animationRef.current !== null) {
+  function handleBoardPointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (!event.isPrimary || event.button !== 0) {
       return;
     }
 
-    const rect = event.currentTarget.getBoundingClientRect();
+    // A mouse press plays at once. A touch may turn into a scroll, so it waits for
+    // the click that confirms a tap but still counts from when it was pressed.
+    const press = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      time: getEventTime(event),
+      handled: event.pointerType === "mouse",
+    };
+    pressRef.current = press;
+
+    if (press.handled) {
+      playAt(event.currentTarget, press.clientX, press.clientY, press.time);
+    }
+  }
+
+  function handleBoardClick(event: MouseEvent<HTMLCanvasElement>) {
+    const press = pressRef.current;
+    pressRef.current = null;
+
+    if (press?.handled) {
+      return;
+    }
+
+    const { clientX, clientY, time } = press ?? {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      time: getEventTime(event),
+    };
+    playAt(event.currentTarget, clientX, clientY, time);
+  }
+
+  function playAt(canvas: HTMLCanvasElement, clientX: number, clientY: number, pressedAt: number) {
+    const run = runRef.current;
+
+    if (!run || run.startedAt === null || run.isOver) {
+      return;
+    }
+
+    const time = Math.floor(pressedAt - run.startedAt);
+    const previousMove = run.moves.at(-1);
+
+    if (time < 0 || (previousMove && time - previousMove.time < MOVE_LOCK_MS)) {
+      return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
 
     if (rect.width === 0 || rect.height === 0) {
       return;
     }
 
-    const relativeX = (event.clientX - rect.left) / rect.width;
-    const relativeY = (event.clientY - rect.top) / rect.height;
+    const relativeX = (clientX - rect.left) / rect.width;
+    const relativeY = (clientY - rect.top) / rect.height;
 
     if (relativeX < 0 || relativeX > 1 || relativeY < 0 || relativeY > 1) {
       return;
@@ -554,7 +674,7 @@ export function GameShell() {
       return;
     }
 
-    const move = playGroup(board, row, col);
+    const move = playGroup(run.board, row, col);
 
     if (!move) {
       return;
@@ -562,17 +682,26 @@ export function GameShell() {
 
     const nextStatus = getStatus(move.metrics).status;
 
+    const previousBoard = run.board;
+    run.board = move.board;
+    run.moves.push({ row, col, time });
     setBoard(move.board);
     setClickCount((current) => current + 1);
 
     if (nextStatus !== "playing") {
-      stopTimerAndFreeze();
+      run.isOver = true;
+      stopTimerAt(time);
+
+      if (nextStatus === "board-cleared" && run.id !== null) {
+        run.verification = finishRun(run.id, run.moves);
+      }
+
       setSubmitError(null);
       setSubmitSuccess(null);
     }
 
     startBoardAnimation({
-      baseBoard: board,
+      baseBoard: previousBoard,
       nextBoard: move.board,
       removed: move.transition.removed,
       moved: move.transition.moved,
@@ -584,7 +713,9 @@ export function GameShell() {
   async function handleSubmitWin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (status !== "board-cleared" || submitPending || hasSubmittedWin) {
+    const run = runRef.current;
+
+    if (status !== "board-cleared" || !run?.verification || submitPending || hasSubmittedWin) {
       return;
     }
 
@@ -600,16 +731,20 @@ export function GameShell() {
     setSubmitSuccess(null);
 
     try {
+      const verificationError = await run.verification;
+
+      if (verificationError) {
+        throw new Error(verificationError);
+      }
+
       const response = await fetch("/api/leaderboard", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          difficulty,
+          runId: run.id,
           playerName: sanitizedName,
-          clickCount,
-          completionTimeMs: elapsedMs,
         }),
       });
       const payload = (await response.json().catch(() => null)) as unknown;
@@ -644,6 +779,10 @@ export function GameShell() {
   }
 
   function getStatusLabel(nextStatus: GameStatus): string {
+    if (!boardReady) {
+      return "Loading";
+    }
+
     switch (nextStatus) {
       case "board-cleared":
         return "Cleared";
@@ -695,6 +834,12 @@ export function GameShell() {
             </div>
           </div>
 
+          {boardReady && !isRanked ? (
+            <p className="note-text unranked-note">
+              Could not reach the server. You can play this board, but the win cannot be saved.
+            </p>
+          ) : null}
+
           <div className="board-stage">
             <div ref={boardScrollRef} className="board-scroll">
               <div className="board-scroll-inner">
@@ -702,6 +847,7 @@ export function GameShell() {
                   ref={canvasRef}
                   className="board-canvas"
                   aria-label="Puzzle board"
+                  onPointerDown={handleBoardPointerDown}
                   onClick={handleBoardClick}
                 />
               </div>
@@ -719,33 +865,35 @@ export function GameShell() {
                         {formatDuration(elapsedMs)}. Final clicks: {formatClickCount(clickCount)}.
                       </p>
 
-                      <form className="winner-form" onSubmit={handleSubmitWin}>
-                        <label className="field-label" htmlFor={nameInputId}>
-                          Submit your win
-                        </label>
-                        <div className="winner-row">
-                          <input
-                            id={nameInputId}
-                            className="winner-input"
-                            type="text"
-                            maxLength={MAX_PLAYER_NAME_LENGTH}
-                            placeholder="Your name"
-                            value={playerName}
-                            onChange={handlePlayerNameChange}
-                            disabled={submitPending || hasSubmittedWin}
-                          />
-                          <button
-                            className="button button-primary winner-submit"
-                            type="submit"
-                            disabled={submitPending || hasSubmittedWin}
-                          >
-                            {submitPending ? "Saving..." : "Save Win"}
-                          </button>
-                        </div>
-                        <p className="winner-note">Names are limited to 10 characters.</p>
-                        {submitError ? <p className="form-error">{submitError}</p> : null}
-                        {submitSuccess ? <p className="form-success">{submitSuccess}</p> : null}
-                      </form>
+                      {isRanked ? (
+                        <form className="winner-form" onSubmit={handleSubmitWin}>
+                          <label className="field-label" htmlFor={nameInputId}>
+                            Submit your win
+                          </label>
+                          <div className="winner-row">
+                            <input
+                              id={nameInputId}
+                              className="winner-input"
+                              type="text"
+                              maxLength={MAX_PLAYER_NAME_LENGTH}
+                              placeholder="Your name"
+                              value={playerName}
+                              onChange={handlePlayerNameChange}
+                              disabled={submitPending || hasSubmittedWin}
+                            />
+                            <button
+                              className="button button-primary winner-submit"
+                              type="submit"
+                              disabled={submitPending || hasSubmittedWin}
+                            >
+                              {submitPending ? "Saving..." : "Save Win"}
+                            </button>
+                          </div>
+                          <p className="winner-note">Names are limited to 10 characters.</p>
+                          {submitError ? <p className="form-error">{submitError}</p> : null}
+                          {submitSuccess ? <p className="form-success">{submitSuccess}</p> : null}
+                        </form>
+                      ) : null}
                     </>
                   ) : (
                     <>
