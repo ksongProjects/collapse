@@ -1,6 +1,7 @@
 import {
   formatClickCount,
   formatDuration,
+  formatPreciseDuration,
   sanitizePlayerNameInput,
 } from "@/lib/leaderboard";
 
@@ -11,6 +12,12 @@ describe("leaderboard helpers", () => {
 
   it("formats durations as mm:ss", () => {
     expect(formatDuration(65_000)).toBe("01:05");
+  });
+
+  it("formats precise durations as mm:ss.mmm", () => {
+    expect(formatPreciseDuration(14_736)).toBe("00:14.736");
+    expect(formatPreciseDuration(65_007)).toBe("01:05.007");
+    expect(formatPreciseDuration(32_000)).toBe("00:32.000");
   });
 
   it("formats click counts with pluralization", () => {

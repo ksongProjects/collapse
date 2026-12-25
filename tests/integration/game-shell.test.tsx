@@ -26,7 +26,7 @@ describe("GameShell", () => {
     const user = userEvent.setup();
     const recordsByDifficulty: Record<string, LeaderboardEntry[]> = {
       easy: [
-        buildRecord("1", "Ada", "easy", 12, 32_000),
+        buildRecord("1", "Ada", "easy", 12, 32_045),
         buildRecord("2", "Bea", "easy", 13, 35_000),
         buildRecord("3", "Cy", "easy", 14, 36_000),
         buildRecord("4", "Dee", "easy", 15, 38_000),
@@ -59,6 +59,7 @@ describe("GameShell", () => {
 
     expect(screen.getByText("Loading leaderboard...")).toBeInTheDocument();
     expect(await screen.findByText("#1 Ada")).toBeInTheDocument();
+    expect(screen.getByText(/^00:32\.045 \|/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show next 5" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Show next 5" }));
