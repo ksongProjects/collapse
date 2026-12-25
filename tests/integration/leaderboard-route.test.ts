@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 jest.mock("@/lib/mongodb", () => ({
+  buildLeaderboardPipeline: jest.fn((difficulty: string) => [{ $match: { difficulty } }]),
   getLeaderboardCollection: jest.fn(),
   isMongoConfigured: jest.fn(),
   mapLeaderboardDocument: jest.fn((document: {
@@ -28,20 +29,16 @@ import {
 
 describe("/api/leaderboard", () => {
   const queryChain = {
-    sort: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockReturnThis(),
     toArray: jest.fn(),
   };
 
   const collection = {
-    find: jest.fn().mockReturnValue(queryChain),
+    aggregate: jest.fn().mockReturnValue(queryChain),
     insertOne: jest.fn(),
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    queryChain.sort.mockReturnThis();
-    queryChain.limit.mockReturnThis();
     (isMongoConfigured as jest.Mock).mockReturnValue(true);
     (getLeaderboardCollection as jest.Mock).mockResolvedValue(collection);
   });
@@ -87,10 +84,7 @@ describe("/api/leaderboard", () => {
         },
       ],
     });
-    expect(collection.find).toHaveBeenCalledWith({
-      difficulty: "easy",
-      clickCount: { $gte: 1 },
-    });
+    expect(collection.aggregate).toHaveBeenCalledWith([{ $match: { difficulty: "easy" } }]);
   });
 
   it("stores a sanitized winning run", async () => {
