@@ -104,6 +104,39 @@ test("switches to the daily board and its leaderboard", async ({ page }) => {
   );
 });
 
+test("creates an account and saves under its name", async ({ page }) => {
+  const sent = await mockServer(page);
+  let credentials: unknown;
+  await page.route("**/api/account/signup", (route) => {
+    credentials = route.request().postDataJSON();
+    return route.fulfill({
+      status: 201,
+      json: { player: { id: "ada", name: "Ada", isAdmin: false } },
+    });
+  });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create an account" }).click();
+  await dialog.getByLabel("Name").fill("Ada");
+  await dialog.getByLabel("Password").fill("test-password");
+  await dialog.getByRole("button", { name: "Create account" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Playing as Ada")).toBeVisible();
+  expect(credentials).toEqual({ name: "Ada", password: "test-password" });
+
+  for (const { x, y } of await cellPositions(page)) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(80);
+  }
+
+  await expect(page.getByLabel("Submit your win")).toHaveValue("Ada");
+  await page.getByRole("button", { name: "Save Win" }).click();
+  await expect.poll(() => sent.save).toEqual({ runId: "run-1", playerName: "Ada" });
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 740 } });
 

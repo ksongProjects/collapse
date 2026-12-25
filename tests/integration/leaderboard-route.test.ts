@@ -1,5 +1,10 @@
 /** @jest-environment node */
 
+jest.mock("@/lib/players", () => ({
+  getSessionPlayer: jest.fn(),
+  isNameClaimed: jest.fn(),
+}));
+
 jest.mock("@/lib/mongodb", () => ({
   DUPLICATE_KEY_CODE: 11000,
   getLeaderboardCollection: jest.fn(),
@@ -30,6 +35,7 @@ import {
   getRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import { getSessionPlayer, isNameClaimed } from "@/lib/players";
 import { CURRENT_SEASON_START } from "@/lib/seasons";
 
 describe("/api/leaderboard", () => {
@@ -121,6 +127,8 @@ describe("/api/leaderboard", () => {
 
     beforeEach(() => {
       (getRunsCollection as jest.Mock).mockResolvedValue({ findOne });
+      (getSessionPlayer as jest.Mock).mockResolvedValue(null);
+      (isNameClaimed as jest.Mock).mockResolvedValue(false);
       findOne.mockResolvedValue({
         _id: runId,
         difficulty: "medium",
@@ -147,6 +155,22 @@ describe("/api/leaderboard", () => {
         completionTimeMs: 55_123,
         createdAt: expect.any(Date),
       });
+    });
+
+    it("stops guests from using a claimed name", async () => {
+      (isNameClaimed as jest.Mock).mockResolvedValue(true);
+
+      expect((await save({ runId: runId.toString(), playerName: "kms" })).status).toBe(409);
+      expect(collection.insertOne).not.toHaveBeenCalled();
+    });
+
+    it("saves a signed-in player's win under their own name", async () => {
+      (getSessionPlayer as jest.Mock).mockResolvedValue({ id: "kms", name: "kms" });
+      await save({ runId: runId.toString(), playerName: "someone" });
+
+      expect(collection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({ playerName: "kms", playerId: "kms" }),
+      );
     });
 
     it("holds a flagged run for review", async () => {

@@ -22,6 +22,8 @@ export interface LeaderboardDocument {
   createdAt: Date;
   /** Set for wins on a daily board, as YYYY-MM-DD in UTC. */
   dailyDate?: string;
+  /** Set when the player was signed in. */
+  playerId?: string;
   /** Set when the run looked automated. Only approved ones are listed. */
   review?: { status: "pending" | "approved" | "rejected"; reasons: ReviewReason[] };
 }
@@ -44,11 +46,35 @@ export interface DailyBoardDocument {
   board: Board;
 }
 
+export interface PlayerDocument {
+  /** The name's key from getPlayerKey, which keeps names unique. */
+  _id: string;
+  name: string;
+  salt: string;
+  passwordHash: string;
+  createdAt: Date;
+}
+
+export interface SessionDocument {
+  /** SHA-256 of the session cookie. */
+  _id: string;
+  playerId: string;
+  expiresAt: Date;
+}
+
+export interface AttemptDocument {
+  _id: string;
+  count: number;
+  expiresAt: Date;
+}
+
 interface GlobalMongoCache {
   client: MongoClient | null;
   promise: Promise<MongoClient> | null;
   indexesReady: Promise<void> | null;
   runIndexesReady?: Promise<void>;
+  sessionIndexReady?: Promise<string>;
+  attemptIndexReady?: Promise<string>;
 }
 
 declare global {
@@ -133,6 +159,40 @@ export async function getDailyBoardsCollection(): Promise<Collection<DailyBoardD
   }
 
   return (await getMongoClient()).db(dbName).collection<DailyBoardDocument>("daily_boards");
+}
+
+export async function getPlayersCollection(): Promise<Collection<PlayerDocument>> {
+  if (!dbName) {
+    throw new Error("Missing MONGODB_DB.");
+  }
+
+  return (await getMongoClient()).db(dbName).collection<PlayerDocument>("players");
+}
+
+export async function getSessionsCollection(): Promise<Collection<SessionDocument>> {
+  if (!dbName) {
+    throw new Error("Missing MONGODB_DB.");
+  }
+
+  const collection = (await getMongoClient()).db(dbName).collection<SessionDocument>("sessions");
+  cache.sessionIndexReady ??= collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await cache.sessionIndexReady;
+
+  return collection;
+}
+
+export async function getAttemptsCollection(): Promise<Collection<AttemptDocument>> {
+  if (!dbName) {
+    throw new Error("Missing MONGODB_DB.");
+  }
+
+  const collection = (await getMongoClient())
+    .db(dbName)
+    .collection<AttemptDocument>("account_attempts");
+  cache.attemptIndexReady ??= collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await cache.attemptIndexReady;
+
+  return collection;
 }
 
 export async function getRunsCollection(): Promise<Collection<RunDocument>> {

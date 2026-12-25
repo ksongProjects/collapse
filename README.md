@@ -69,6 +69,12 @@ Each difficulty has one board per UTC day, stored in `daily_boards`. `src/lib/so
 
 `src/lib/bot-checks.ts` flags verified runs that are faster or more evenly timed than people play. Flagged wins are saved with `review.status: "pending"` and stay off the leaderboards until they are approved.
 
+## Player Accounts
+
+- Players can claim a name with a password. Guests can still save wins under unclaimed names.
+- Passwords are hashed with scrypt. There is no email, so players cannot reset a forgotten password.
+- Set `ADMIN_PLAYERS` to a comma-separated list of names that may use `/admin/review`. Create those accounts first, because anyone can claim a free name.
+
 ## Leaderboard Shape
 
 Each saved record includes:
