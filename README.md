@@ -77,6 +77,15 @@ Each saved win stores its board and moves in `replays`, and can be watched at `/
 
 After each verified win the game compares the time with the player's best for the same difficulty and season, or the same daily board. Signed-in players are compared with their saved wins. Guests' bests are kept in their browser.
 
+## Music
+
+Tracks are in `public/music` and listed in `src/lib/music.ts`. All are [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
+
+- [Cozy Puzzle In-Game 1](https://opengameart.org/content/cozy-puzzle-in-game-1) and [Cozy Puzzle In-Game 3](https://opengameart.org/content/cozy-puzzle-in-game-3) by MintoDog
+- [Space Ranger](https://opengameart.org/content/music-loop-strong-downtempo-seamless) by Nostromo
+- [Synthwave 4k](https://opengameart.org/content/calm-ambient-1-synthwave-4k) by The Cynic Project (cynicmusic.com, pixelsphere.org)
+- [Underwater Theme](https://opengameart.org/content/underwater-theme) by Cleyton Kauffman (soundcloud.com/cleytonkauffman)
+
 ## Player Accounts
 
 - Players can claim a name with a password. Guests can still save wins under unclaimed names.
