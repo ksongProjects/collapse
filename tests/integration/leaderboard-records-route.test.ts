@@ -88,8 +88,8 @@ describe("/api/leaderboard/records", () => {
       "review.status": { $nin: ["pending", "rejected"] },
       createdAt: { $lt: CURRENT_SEASON_START },
       $or: [
-        { completionTimeMs: { $lt: 90_000 } },
-        { completionTimeMs: 90_000, clickCount: { $gte: 1, $lt: 80 } },
+        { clickCount: { $gte: 1, $lt: 80 } },
+        { clickCount: 80, completionTimeMs: { $lt: 90_000 } },
         { completionTimeMs: 90_000, clickCount: 80, createdAt: { $lt: createdAt } },
         { completionTimeMs: 90_000, clickCount: 80, createdAt, _id: { $lt: "id" } },
       ],

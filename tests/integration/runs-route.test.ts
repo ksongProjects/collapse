@@ -103,18 +103,25 @@ describe("/api/runs", () => {
     });
 
     it("compares a signed-in player with their best on the same daily board", async () => {
-      const findBest = jest.fn().mockResolvedValue({ completionTimeMs: 1300 });
+      const findBest = jest.fn().mockResolvedValue({ completionTimeMs: 1300, clickCount: 2 });
       (getSessionPlayer as jest.Mock).mockResolvedValueOnce({ id: "kms" });
       (getLeaderboardCollection as jest.Mock).mockResolvedValue({ findOne: findBest });
       collection.findOne.mockResolvedValue(run({ difficulty: "easy", dailyDate: "2026-12-24" }));
       const response = await finish(post({ runId: _id.toString(), moves }));
 
-      expect((await response.json()).best).toEqual({ isGuest: false, previousBestMs: 1300 });
+      expect((await response.json()).best).toEqual({
+        isGuest: false,
+        previousBest: { completionTimeMs: 1300, clickCount: 2 },
+      });
       expect(findBest.mock.calls[0][0]).toMatchObject({
         playerId: "kms",
         difficulty: "easy",
         dailyDate: "2026-12-24",
       });
+      expect(Object.keys(findBest.mock.calls[0][1].sort).slice(0, 2)).toEqual([
+        "clickCount",
+        "completionTimeMs",
+      ]);
     });
 
     it("still verifies the run when the best cannot be loaded", async () => {

@@ -143,20 +143,20 @@ export async function getLeaderboardCollection(): Promise<Collection<Leaderboard
         {
           key: {
             difficulty: 1,
-            completionTimeMs: 1,
             clickCount: 1,
+            completionTimeMs: 1,
             createdAt: 1,
           },
-          name: "difficulty_time_clicks_createdAt",
+          name: "difficulty_clicks_time_createdAt",
         },
         {
-          key: { dailyDate: 1, difficulty: 1, completionTimeMs: 1 },
-          name: "dailyDate_difficulty_time",
+          key: { dailyDate: 1, difficulty: 1, clickCount: 1, completionTimeMs: 1 },
+          name: "dailyDate_difficulty_clicks_time",
           partialFilterExpression: { dailyDate: { $exists: true } },
         },
         {
-          key: { playerId: 1, difficulty: 1, completionTimeMs: 1 },
-          name: "playerId_difficulty_time",
+          key: { playerId: 1, difficulty: 1, clickCount: 1, completionTimeMs: 1 },
+          name: "playerId_difficulty_clicks_time",
           partialFilterExpression: { playerId: { $exists: true } },
         },
       ])

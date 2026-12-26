@@ -17,7 +17,7 @@ async function mockServer(page: Page) {
   );
   await page.route("**/api/runs/finish", (route) => {
     sent.finish = route.request().postDataJSON();
-    return route.fulfill({ json: { best: { isGuest: true, previousBestMs: null } } });
+    return route.fulfill({ json: { best: { isGuest: true, previousBest: null } } });
   });
   await page.route("**/api/leaderboard", (route) => {
     sent.save = route.request().postDataJSON();
@@ -92,7 +92,7 @@ test("compares a guest's win with their best in this browser", async ({ page }) 
   await mockServer(page);
   await page.goto("/");
 
-  for (const note of [/First win here/, /off your best of 00:\d\d\.\d{3}|New personal best/]) {
+  for (const note of [/First win here/, /The same clicks as your best|New personal best, the same clicks/]) {
     for (const { x, y } of await cellPositions(page)) {
       await page.mouse.click(x, y);
       await page.waitForTimeout(80);

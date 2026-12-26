@@ -50,6 +50,7 @@ import {
   MOVEMENT_ANIMATION_MS,
   REMOVAL_ANIMATION_MS,
   type RunMove,
+  type RunResult,
 } from "@/lib/runs";
 import { CURRENT_SEASON } from "@/lib/seasons";
 
@@ -722,7 +723,10 @@ export function GameShell() {
 
       if (nextStatus === "board-cleared" && run.id !== null) {
         run.verification = finishRun(run.id, run.moves);
-        void showPersonalBest(run, run.verification, time);
+        void showPersonalBest(run, run.verification, {
+          clickCount: run.moves.length,
+          completionTimeMs: time,
+        });
       }
 
       setSubmitError(null);
@@ -742,7 +746,7 @@ export function GameShell() {
   async function showPersonalBest(
     run: ActiveRun,
     verification: Promise<FinishedRun>,
-    timeMs: number,
+    result: RunResult,
   ) {
     const { best } = await verification;
 
@@ -750,13 +754,13 @@ export function GameShell() {
       return;
     }
 
-    const previousBestMs = best.isGuest
-      ? updateGuestBest(difficulty, run.dailyDate, timeMs)
-      : best.previousBestMs;
+    const previousBest = best.isGuest
+      ? updateGuestBest(difficulty, run.dailyDate, result)
+      : best.previousBest;
 
     // The player may already have started another game.
     if (runRef.current === run) {
-      setBestNote(describePersonalBest(timeMs, previousBestMs));
+      setBestNote(describePersonalBest(result, previousBest));
     }
   }
 
@@ -866,7 +870,7 @@ export function GameShell() {
           <p className="eyebrow">Puzzle Game</p>
           <h2>Collapse Game</h2>
           <p className="intro">
-            Clear every connected color group, beat the timer, and submit winning runs to the leaderboard.
+            Clear the board in as few clicks as you can. Plan ahead: time only breaks ties.
           </p>
         </div>
         <AccountPanel player={player} onPlayerChange={setPlayer} />
@@ -921,9 +925,8 @@ export function GameShell() {
                       <p className="overlay-kicker">Board Complete</p>
                       <h3 className="overlay-title">You Win</h3>
                       <p className="overlay-text">
-                        Difficulty: {getDifficultyLabel(difficulty)}. Final time:{" "}
-                        {formatPreciseDuration(elapsedMs)}. Final clicks:{" "}
-                        {formatClickCount(clickCount)}.
+                        Difficulty: {getDifficultyLabel(difficulty)}. Final score:{" "}
+                        {formatClickCount(clickCount)} in {formatPreciseDuration(elapsedMs)}.
                       </p>
                       {bestNote ? (
                         <p className="best-note" role="status">
@@ -1035,7 +1038,7 @@ export function GameShell() {
           <section className="panel leaderboard-panel">
             <p className="eyebrow">Leaderboard | {isDaily ? "Today" : `Season ${CURRENT_SEASON}`}</p>
             <h2>{boardLabel} wins</h2>
-            <p className="note-text">Faster time ranks higher. Fewer clicks break ties.</p>
+            <p className="note-text">Fewer clicks rank higher. Faster time breaks ties.</p>
 
             <div className="leaderboard-body">
               {leaderboardLoading ? <p className="leaderboard-empty">Loading leaderboard...</p> : null}

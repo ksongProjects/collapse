@@ -48,7 +48,7 @@ Notes:
 
 - The app stores leaderboard rows in a `leaderboard_entries` collection.
 - The required leaderboard index is created automatically on first request.
-- Scores are derived from the winning completion time and the active board preset, since the game itself is time-based.
+- Wins are ranked by fewest clicks. Completion time breaks ties.
 
 ## Seasons
 
@@ -75,7 +75,7 @@ Each saved win stores its board and moves in `replays`, and can be watched at `/
 
 ## Personal Bests
 
-After each verified win the game compares the time with the player's best for the same difficulty and season, or the same daily board. Signed-in players are compared with their saved wins. Guests' bests are kept in their browser.
+After each verified win the game compares the clicks, then the time, with the player's best for the same difficulty and season, or the same daily board. Signed-in players are compared with their saved wins. Guests' bests are kept in their browser.
 
 ## Music
 

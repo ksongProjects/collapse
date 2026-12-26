@@ -41,8 +41,8 @@ export function buildRecordsFilter({ difficulty, view }: RecordsScope, query = "
   };
 }
 
-/** `_id` makes the order stable across pages. */
-export const RECORDS_SORT = { completionTimeMs: 1, clickCount: 1, createdAt: 1, _id: 1 } as const;
+/** Fewest clicks wins and time breaks ties. `_id` makes the order stable across pages. */
+export const RECORDS_SORT = { clickCount: 1, completionTimeMs: 1, createdAt: 1, _id: 1 } as const;
 
 /** Matches every record that places ahead of the given one under RECORDS_SORT. */
 export function buildRecordsAheadFilter(
@@ -52,10 +52,10 @@ export function buildRecordsAheadFilter(
   return {
     ...buildRecordsFilter(scope),
     $or: [
-      { completionTimeMs: { $lt: completionTimeMs } },
-      { completionTimeMs, clickCount: { $gte: 1, $lt: clickCount } },
-      { completionTimeMs, clickCount, createdAt: { $lt: createdAt } },
-      { completionTimeMs, clickCount, createdAt, _id: { $lt: _id } },
+      { clickCount: { $gte: 1, $lt: clickCount } },
+      { clickCount, completionTimeMs: { $lt: completionTimeMs } },
+      { clickCount, completionTimeMs, createdAt: { $lt: createdAt } },
+      { clickCount, completionTimeMs, createdAt, _id: { $lt: _id } },
     ],
   };
 }

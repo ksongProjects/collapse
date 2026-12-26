@@ -1,6 +1,6 @@
 import { type DifficultyId } from "@/lib/difficulty";
 import { type Board } from "@/lib/game";
-import { type RunMove } from "@/lib/runs";
+import { type RunMove, type RunResult } from "@/lib/runs";
 
 const START_TIMEOUT_MS = 8000;
 const FINISH_ATTEMPTS = 2;
@@ -15,7 +15,7 @@ export interface FinishedRun {
   /** Why the run was not verified, or null when it was. */
   error: string | null;
   /** Null when the comparison is unavailable. */
-  best: { isGuest: boolean; previousBestMs: number | null } | null;
+  best: { isGuest: boolean; previousBest: RunResult | null } | null;
 }
 
 /** Resolves once the tab is visible, so the clock never runs on an unseen board. */

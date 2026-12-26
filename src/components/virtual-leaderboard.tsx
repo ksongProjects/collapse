@@ -131,6 +131,7 @@ export function VirtualLeaderboard({
             >
               <span className="leaderboard-row-rank">#{record.rank}</span>
               <span className="leaderboard-row-name">{record.playerName}</span>
+              <span className="leaderboard-row-clicks">{formatClickCount(record.clickCount)}</span>
               <span className="leaderboard-row-time">
                 {record.hasReplay ? (
                   <Link
@@ -146,7 +147,6 @@ export function VirtualLeaderboard({
                   formatPreciseDuration(record.completionTimeMs)
                 )}
               </span>
-              <span className="leaderboard-row-clicks">{formatClickCount(record.clickCount)}</span>
               <span className="leaderboard-row-date">
                 {new Date(record.createdAt).toLocaleDateString()}
               </span>

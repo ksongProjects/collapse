@@ -25,6 +25,13 @@ export interface RunResult {
   clickCount: number;
 }
 
+/** Fewer clicks win. Time only breaks ties. */
+export function isBetterResult(result: RunResult, other: RunResult): boolean {
+  return result.clickCount === other.clickCount
+    ? result.completionTimeMs < other.completionTimeMs
+    : result.clickCount < other.clickCount;
+}
+
 export type RunVerification = { ok: true; result: RunResult; moves: RunMove[] } | { ok: false; error: string };
 
 const INVALID_RUN: RunVerification = { ok: false, error: "This run could not be verified." };

@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { findReviewReasons } from "@/lib/bot-checks";
-import { buildRecordsFilter } from "@/lib/leaderboard-records";
+import { buildRecordsFilter, RECORDS_SORT } from "@/lib/leaderboard-records";
 import {
   getLeaderboardCollection,
   getRunsCollection,
@@ -14,13 +14,13 @@ import { verifyRun } from "@/lib/runs";
 
 export const runtime = "nodejs";
 
-/** The signed-in player's fastest saved win on the same kind of board. */
+/** The signed-in player's best saved win on the same kind of board. */
 async function getPlayerBest({ difficulty, dailyDate }: RunDocument) {
   try {
     const player = await getSessionPlayer();
 
     if (!player) {
-      return { isGuest: true, previousBestMs: null };
+      return { isGuest: true, previousBest: null };
     }
 
     const best = await (
@@ -32,10 +32,16 @@ async function getPlayerBest({ difficulty, dailyDate }: RunDocument) {
         ...(dailyDate && { dailyDate }),
         playerId: player.id,
       },
-      { sort: { completionTimeMs: 1 } },
+      { sort: RECORDS_SORT },
     );
 
-    return { isGuest: false, previousBestMs: best?.completionTimeMs ?? null };
+    return {
+      isGuest: false,
+      previousBest: best && {
+        completionTimeMs: best.completionTimeMs,
+        clickCount: best.clickCount,
+      },
+    };
   } catch (error) {
     // The run is already verified, so a missing comparison must not fail it.
     console.error("Failed to load a personal best.", error);
